@@ -42,6 +42,40 @@ public enum ErrorCode {
     // 404: 없는 이미지
     FILE_NOT_FOUND(HttpStatus.NOT_FOUND, "이미지를 찾을 수 없어요."),
 
+    // ===== 기준 데이터 (사업장·장비·점검표) =====
+    // 400: 점검표 규칙 위반 (장비 점검표에 장비 종류 없음, 구역 점검표에 반입 주기, 항목 없음)
+    INVALID_TEMPLATE(HttpStatus.BAD_REQUEST, "점검표 구성이 올바르지 않아요. 대상·장비 종류·주기·항목을 확인해 주세요."),
+
+    // 404: 회사가 없음
+    COMPANY_NOT_FOUND(HttpStatus.NOT_FOUND, "회사를 찾을 수 없어요."),
+
+    // 404: 사업장이 없음
+    SITE_NOT_FOUND(HttpStatus.NOT_FOUND, "사업장을 찾을 수 없어요."),
+
+    // 404: 장비 종류가 없음
+    EQUIPMENT_TYPE_NOT_FOUND(HttpStatus.NOT_FOUND, "장비 종류를 찾을 수 없어요."),
+
+    // 404: 장비가 없거나, 협력사가 다른 회사 장비를 조회함 (존재 여부를 숨기기 위해 403 대신 404)
+    EQUIPMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "장비를 찾을 수 없어요."),
+
+    // 404: 점검표가 없음
+    TEMPLATE_NOT_FOUND(HttpStatus.NOT_FOUND, "점검표를 찾을 수 없어요."),
+
+    // 409: 이미 쓰고 있는 관리번호
+    DUPLICATE_MANAGE_NO(HttpStatus.CONFLICT, "이미 등록된 관리번호예요."),
+
+    // 409: 같은 이름이 이미 있음 (장비 종류, 같은 사업장의 구역)
+    DUPLICATE_NAME(HttpStatus.CONFLICT, "같은 이름이 이미 있어요."),
+
+    // 409: 같은 장비 종류·주기에 사용 중인 점검표가 이미 있음 (QR 점검 때 어느 점검표를 열지 하나로 정해야 함)
+    DUPLICATE_ACTIVE_TEMPLATE(HttpStatus.CONFLICT, "같은 장비 종류·주기에 사용 중인 점검표가 이미 있어요. 기존 점검표를 사용 중지한 뒤 만들어 주세요."),
+
+    // 409: 정해진 방향이 아닌 상태 변경 (예: 반출된 장비를 다시 사용 가능으로)
+    INVALID_STATUS_CHANGE(HttpStatus.CONFLICT, "지금 상태에서는 바꿀 수 없는 상태예요."),
+
+    // 409: 다른 사람이 먼저 같은 데이터를 바꿈 (낙관적 락 충돌)
+    CONCURRENT_UPDATE(HttpStatus.CONFLICT, "다른 사용자가 먼저 변경했어요. 새로고침한 뒤 다시 시도해 주세요."),
+
     // 404: 존재하지 않는 API 주소로 요청
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 주소를 찾을 수 없습니다."),
 

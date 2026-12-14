@@ -3,6 +3,7 @@ package com.safetylog.exception;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -87,6 +88,12 @@ public class GlobalExceptionHandler {
         log.warn("DB 제약 조건 위반: {}", e.getMessage());
         // 409 충돌로 응답
         return toResponse(ErrorCode.DATA_CONFLICT, null);
+    }
+
+    // 낙관적 락 충돌 (@Version이 다름 = 그사이 다른 사람이 같은 데이터를 바꿈) → 409로 다시 시도 안내
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOptimisticLock(ObjectOptimisticLockingFailureException e) {
+        return toResponse(ErrorCode.CONCURRENT_UPDATE, null);
     }
 
     // 역할 권한 부족 (@PreAuthorize 검사 실패) → 아래의 Exception 처리기에 잡혀 500이 되지 않도록 403으로 응답
