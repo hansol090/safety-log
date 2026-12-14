@@ -107,8 +107,7 @@ public class EquipmentService {
         Equipment equipment = equipmentRepository.findById(id)
                 .orElseThrow(() -> new CustomException(ErrorCode.EQUIPMENT_NOT_FOUND));
         // 협력사 담당자인데 다른 회사 장비면 없는 것처럼 404
-        if (loginUser.role() == Role.CONTRACTOR
-                && !equipment.getOwnerCompany().getId().equals(loginUser.companyId())) {
+        if (!equipment.isVisibleTo(loginUser.role(), loginUser.companyId())) {
             throw new CustomException(ErrorCode.EQUIPMENT_NOT_FOUND);
         }
         return equipment;

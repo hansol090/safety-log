@@ -88,6 +88,11 @@ public class Equipment {
         this.status = next;
     }
 
+    // 이 장비를 볼 수 있는지: 협력사 담당자는 자기 회사가 반입한 장비만
+    public boolean isVisibleTo(Role role, Long companyId) {
+        return role != Role.CONTRACTOR || ownerCompany.getId().equals(companyId);
+    }
+
     public Long getId() {
         return id;
     }

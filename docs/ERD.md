@@ -18,9 +18,9 @@ erDiagram
     ZONES ||--o{ INSPECTIONS : "구역 점검"
     EQUIPMENT ||--o{ INSPECTIONS : "장비 점검"
     USERS ||--o{ INSPECTIONS : "점검자"
-    INSPECTIONS ||--o{ INSPECTION_RESULTS : "항목별 결과"
+    INSPECTIONS ||--o{ INSPECTION_ANSWERS : "항목별 답"
 
-    INSPECTION_RESULTS ||--o| CORRECTIVE_ACTIONS : "부적합 → 조치"
+    INSPECTION_ANSWERS ||--o| CORRECTIVE_ACTIONS : "부적합 → 조치"
     RISK_ITEMS ||--o| CORRECTIVE_ACTIONS : "허용 불가 → 조치"
     COMPANIES ||--o{ CORRECTIVE_ACTIONS : "담당 회사"
     CORRECTIVE_ACTIONS ||--o{ ACTION_HISTORIES : "상태 변경 이력"
@@ -60,8 +60,19 @@ erDiagram
         bigint template_id FK
         bigint zone_id FK "구역 점검일 때"
         bigint equipment_id FK "장비 점검일 때"
+        varchar cycle "점검표 주기 복사"
         varchar period_key "2026-12-11 / 2026-W50 / 2026-12"
         varchar result "PASS / FAIL"
+        timestamp inspected_at "서버 시계 기준"
+    }
+    INSPECTION_ANSWERS {
+        bigint id PK
+        bigint inspection_id FK
+        int seq
+        varchar content "점검 당시 항목 내용 복사"
+        boolean ok
+        varchar note "불량이면 필수"
+        bigint photo_file_id FK "본인이 올린 사진만"
     }
     CORRECTIVE_ACTIONS {
         bigint id PK
@@ -94,8 +105,11 @@ erDiagram
 
 | 규칙 | 구현 방법 |
 |---|---|
-| 같은 장비·같은 주기·같은 기간 점검은 한 번만 | `UNIQUE (equipment_id, template cycle, period_key)` |
-| 반입 점검을 통과해야 장비 사용 가능 | 장비 상태 전이 규칙 (반입대기 → 사용가능 / 부적합 시 사용중지) |
+| 같은 장비·같은 주기·같은 기간 점검은 한 번만 | `UNIQUE (equipment_id, cycle, period_key)`, 점검 날짜는 서버 시계로만 결정 |
+| 같은 장비에 점검 두 건이 동시에 저장됨 | 점검할 때마다 장비 `@Version`을 올려 늦은 쪽은 409 |
+| 점검표가 바뀌어도 과거 기록은 그대로 | 점검표는 수정 없이 새로 만들고, 답에 항목 내용을 복사 |
+| 반입 점검을 통과해야 장비 사용 가능 | 장비 상태 전이 규칙 (반입대기 → 사용가능 / 부적합 시 사용중지), 반입 점검은 원청만 |
+| 정기 점검은 사용 가능 장비만, 불량이면 사용 중지 | 상태별 점검 가능 여부 검사, 아니면 409 |
 | 조치 상태는 정해진 순서로만 변경 | 상태 전이 검증, 잘못된 변경은 409 |
 | 두 사람이 동시에 같은 조치를 처리 | `@Version` 낙관적 락 |
 | 상태 변경 이력은 수정·삭제 불가 | 추가만 하는 이력 테이블 |
