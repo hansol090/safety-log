@@ -1,0 +1,75 @@
+# 모든 환경(개발·운영)에 공통으로 적용되는 설정
+# 환경마다 달라지는 값은 ${환경변수:기본값} 형태로 받아서, 코드나 이 파일을 고치지 않고 바꿀 수 있게 한다
+# 필요한 환경변수: DB_USERNAME, DB_PASSWORD, JWT_SECRET (필수) / DB_URL, CORS_ALLOWED_ORIGINS 등 (선택)
+
+spring:
+  profiles:
+    # 아무 프로필도 지정하지 않고 실행하면 dev(개발) 설정을 사용 (운영 서버에서는 SPRING_PROFILES_ACTIVE=prod)
+    default: dev
+
+  datasource:
+    # DB 주소 (환경변수 DB_URL이 없으면 내 컴퓨터의 PostgreSQL의 safety_log DB)
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/safety_log}
+    # DB 계정 (기본값 없음: 반드시 환경변수로 넣어야 함)
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  flyway:
+    # 개발·운영 모두 Flyway로 테이블을 만든다 (LexiVault와 달리 처음부터 SQL 파일로 스키마를 관리)
+    enabled: true
+
+  jpa:
+    # 요청이 끝날 때까지 DB 연결을 붙잡지 않도록 끔 (지연 로딩은 서비스의 트랜잭션 안에서만 사용)
+    open-in-view: false
+    hibernate:
+      # 테이블은 Flyway가 만들고, Hibernate는 엔티티와 테이블 구조가 맞는지만 확인 (다르면 서버 시작 실패)
+      ddl-auto: validate
+    properties:
+      hibernate:
+        # 지연 로딩할 연관 데이터를 최대 100개씩 IN 조건으로 묶어서 한 번에 조회 (N+1 문제 방지)
+        default_batch_fetch_size: 100
+
+  # 이미지 업로드: 한 장 5MB (서비스에서도 한 번 더 검사), 요청 전체는 약간 여유
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+# JWT 설정 (JwtService에서 사용)
+jwt:
+  # 토큰 서명용 비밀키 (32바이트 이상, 기본값 없음)
+  secret: ${JWT_SECRET}
+  # 액세스 토큰 유효 시간 (밀리초, 기본 30분) — 짧게 두고 리프레시 토큰으로 다시 발급
+  expiration-ms: ${JWT_EXPIRATION_MS:1800000}
+  # 리프레시 토큰 유효 기간 (일, 기본 14일)
+  refresh-expiration-days: ${JWT_REFRESH_EXPIRATION_DAYS:14}
+
+# 인증 설정
+auth:
+  # 리프레시 토큰 쿠키를 HTTPS에서만 보낼지 (지금 서버는 HTTP라 기본 false)
+  cookie-secure: ${COOKIE_SECURE:false}
+  login:
+    # 같은 이메일로 연속 몇 번 틀리면 잠글지
+    max-failures: 5
+    # 잠금 시간(분)
+    lock-minutes: 15
+
+# CORS: API를 호출할 수 있는 프론트 주소 (여러 개면 쉼표로 구분, SecurityConfig에서 사용)
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+# 사용자 기준 시간대: 일·주·월 점검 기간과 기한 초과를 계산할 때 사용 (TimeConfig에서 사용)
+app:
+  time-zone: ${APP_TIME_ZONE:Asia/Seoul}
+
+# 이미지 저장 폴더 (도커에서는 볼륨에 연결된 /app/uploads)
+file:
+  storage-dir: ${FILE_STORAGE_DIR:./uploads}
+
+# API 문서(Swagger)는 기본으로 켜 두고, 운영에서는 SWAGGER_ENABLED로 끌 수 있게 함
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}

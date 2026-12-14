@@ -1,0 +1,13 @@
+# 운영용 설정 (서버에서 SPRING_PROFILES_ACTIVE=prod 로 실행할 때 적용)
+
+# 운영에서는 API 문서를 기본으로 끔 (공개하려면 SWAGGER_ENABLED=true)
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}
+
+logging:
+  level:
+    # 운영에서는 SQL 로그를 남기지 않음
+    org.hibernate.SQL: warn
