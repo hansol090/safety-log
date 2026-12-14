@@ -76,6 +76,33 @@ public enum ErrorCode {
     // 409: 다른 사람이 먼저 같은 데이터를 바꿈 (낙관적 락 충돌)
     CONCURRENT_UPDATE(HttpStatus.CONFLICT, "다른 사용자가 먼저 변경했어요. 새로고침한 뒤 다시 시도해 주세요."),
 
+    // 400: 점검표 항목에 하나도 빠짐없이, 한 번씩만 답하지 않음
+    INVALID_ANSWERS(HttpStatus.BAD_REQUEST, "점검표의 모든 항목에 한 번씩 답해 주세요."),
+
+    // 400: 불량 항목에 사유가 없음
+    FAIL_NOTE_REQUIRED(HttpStatus.BAD_REQUEST, "불량 항목에는 사유를 적어 주세요."),
+
+    // 400: 이 장비의 종류에 맞지 않는 점검표 (다른 종류 장비용, 구역용)
+    TEMPLATE_MISMATCH(HttpStatus.BAD_REQUEST, "이 장비에 쓸 수 없는 점검표예요."),
+
+    // 400: 없는 사진이거나 다른 사람이 올린 사진
+    INVALID_PHOTO(HttpStatus.BAD_REQUEST, "본인이 올린 사진만 붙일 수 있어요."),
+
+    // 404: 이 장비 종류·주기에 사용 중인 점검표가 없음
+    NO_ACTIVE_TEMPLATE(HttpStatus.NOT_FOUND, "이 장비 종류·주기에 사용 중인 점검표가 없어요."),
+
+    // 404: 점검 기록이 없거나, 협력사가 다른 회사 장비의 기록을 조회함
+    INSPECTION_NOT_FOUND(HttpStatus.NOT_FOUND, "점검 기록을 찾을 수 없어요."),
+
+    // 409: 점검하는 사이에 점검표가 사용 중지됨 (새 점검표로 바뀜)
+    TEMPLATE_INACTIVE(HttpStatus.CONFLICT, "점검표가 바뀌었어요. 새로고침한 뒤 다시 점검해 주세요."),
+
+    // 409: 지금 장비 상태에서 할 수 없는 점검 (반입 점검은 반입 대기, 정기 점검은 사용 가능 장비만)
+    EQUIPMENT_NOT_INSPECTABLE(HttpStatus.CONFLICT, "지금 장비 상태에서는 이 점검을 할 수 없어요."),
+
+    // 409: 같은 장비·주기·기간에 이미 점검함
+    DUPLICATE_INSPECTION(HttpStatus.CONFLICT, "이 기간에는 이미 점검을 마쳤어요."),
+
     // 404: 존재하지 않는 API 주소로 요청
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 주소를 찾을 수 없습니다."),
 
