@@ -52,6 +52,14 @@ public class InspectionAnswer {
         this.photo = photo;
     }
 
+    public Long getId() {
+        return id;
+    }
+
+    public Inspection getInspection() {
+        return inspection;
+    }
+
     public int getSeq() {
         return seq;
     }

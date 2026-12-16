@@ -103,6 +103,15 @@ public enum ErrorCode {
     // 409: 같은 장비·주기·기간에 이미 점검함
     DUPLICATE_INSPECTION(HttpStatus.CONFLICT, "이 기간에는 이미 점검을 마쳤어요."),
 
+    // 400: 조치완료인데 조치 내용이 없음
+    ACTION_NOTE_REQUIRED(HttpStatus.BAD_REQUEST, "어떻게 조치했는지 적어 주세요."),
+
+    // 400: 반려인데 사유가 없음
+    REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "반려 사유를 적어 주세요."),
+
+    // 404: 조치가 없거나, 협력사가 다른 회사 조치를 조회함
+    ACTION_NOT_FOUND(HttpStatus.NOT_FOUND, "조치를 찾을 수 없어요."),
+
     // 404: 존재하지 않는 API 주소로 요청
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 주소를 찾을 수 없습니다."),
 

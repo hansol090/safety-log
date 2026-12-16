@@ -7,7 +7,9 @@ import com.safetylog.dto.InspectionResponse;
 import com.safetylog.entity.*;
 import com.safetylog.exception.CustomException;
 import com.safetylog.exception.ErrorCode;
+import com.safetylog.repository.ActionHistoryRepository;
 import com.safetylog.repository.ChecklistTemplateRepository;
+import com.safetylog.repository.CorrectiveActionRepository;
 import com.safetylog.repository.EquipmentRepository;
 import com.safetylog.repository.InspectionRepository;
 import com.safetylog.repository.StoredFileRepository;
@@ -15,6 +17,7 @@ import com.safetylog.repository.UserRepository;
 import com.safetylog.security.LoginUser;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,10 +45,18 @@ public class InspectionService {
     private final EntityManager entityManager;
     // 서버 시계 (테스트에서 날짜를 바꿀 수 있게 주입)
     private final Clock clock;
+    // 조치 요청 저장소 (불량 항목마다 자동 생성)
+    private final CorrectiveActionRepository actionRepository;
+    // 조치 이력 저장소
+    private final ActionHistoryRepository historyRepository;
+    // 조치 기본 기한 (점검일로부터 며칠)
+    private final int actionDueDays;
 
     public InspectionService(InspectionRepository inspectionRepository, ChecklistTemplateRepository templateRepository,
                              StoredFileRepository fileRepository, UserRepository userRepository,
-                             EquipmentRepository equipmentRepository, EntityManager entityManager, Clock clock) {
+                             EquipmentRepository equipmentRepository, EntityManager entityManager, Clock clock,
+                             CorrectiveActionRepository actionRepository, ActionHistoryRepository historyRepository,
+                             @Value("${app.action-due-days:3}") int actionDueDays) {
         this.inspectionRepository = inspectionRepository;
         this.templateRepository = templateRepository;
         this.fileRepository = fileRepository;
@@ -53,6 +64,9 @@ public class InspectionService {
         this.equipmentRepository = equipmentRepository;
         this.entityManager = entityManager;
         this.clock = clock;
+        this.actionRepository = actionRepository;
+        this.historyRepository = historyRepository;
+        this.actionDueDays = actionDueDays;
     }
 
     // 점검 화면 정보: 장비의 종류·주기에 맞는 사용 중 점검표와 이번 기간 점검 여부
@@ -124,6 +138,8 @@ public class InspectionService {
             // 사전 확인을 통과했지만 그사이 다른 사람이 같은 기간 점검을 저장함
             throw new CustomException(ErrorCode.DUPLICATE_INSPECTION);
         }
+        // 불량 항목마다 조치 요청을 만들어 장비를 반입한 회사에 배정
+        requestActions(inspection, equipment, inspector, now);
         return InspectionResponse.detail(inspection);
     }
 
@@ -152,6 +168,18 @@ public class InspectionService {
             throw new CustomException(ErrorCode.EQUIPMENT_NOT_FOUND);
         }
         return equipment;
+    }
+
+    // 불량 항목마다 조치 요청과 생성 이력 저장 (기한은 점검일 + 기본 일수)
+    private void requestActions(Inspection inspection, Equipment equipment, User inspector, LocalDateTime now) {
+        for (InspectionAnswer answer : inspection.getAnswers()) {
+            if (answer.isOk()) {
+                continue;
+            }
+            CorrectiveAction action = actionRepository.save(CorrectiveAction.request(
+                    answer, equipment, now.toLocalDate().plusDays(actionDueDays), now));
+            historyRepository.save(action.createdHistory(inspector, now));
+        }
     }
 
     // 상태별로 할 수 있는 점검

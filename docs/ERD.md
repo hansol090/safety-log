@@ -76,9 +76,12 @@ erDiagram
     }
     CORRECTIVE_ACTIONS {
         bigint id PK
-        varchar status "요청 / 조치중 / 조치완료 / 확인완료"
-        bigint assignee_company_id FK
-        date due_date "기한"
+        bigint answer_id FK "불량 항목 하나에 조치 하나"
+        bigint equipment_id FK
+        bigint assignee_company_id FK "장비를 반입한 회사"
+        varchar status "REQUESTED / IN_PROGRESS / DONE / VERIFIED"
+        date due_date "점검일 + 3일 (설정값)"
+        varchar action_note "조치완료 때 필수"
         bigint version "낙관적 락"
     }
     ACTION_HISTORIES {
@@ -110,7 +113,9 @@ erDiagram
 | 점검표가 바뀌어도 과거 기록은 그대로 | 점검표는 수정 없이 새로 만들고, 답에 항목 내용을 복사 |
 | 반입 점검을 통과해야 장비 사용 가능 | 장비 상태 전이 규칙 (반입대기 → 사용가능 / 부적합 시 사용중지), 반입 점검은 원청만 |
 | 정기 점검은 사용 가능 장비만, 불량이면 사용 중지 | 상태별 점검 가능 여부 검사, 아니면 409 |
-| 조치 상태는 정해진 순서로만 변경 | 상태 전이 검증, 잘못된 변경은 409 |
+| 조치 상태는 정해진 순서로만 변경 | 요청 → 조치중 → 조치완료 → 확인완료, 반려(사유 필수)만 조치완료 → 조치중, 그 외는 409 |
+| 착수·조치완료는 담당 회사, 확인·반려는 원청 | 서비스에서 회사·역할 검사, 아니면 403 |
+| 장비 조치가 모두 확인완료되면 장비 복구 | 남은 조치 수가 0이면 사용 중지 → 사용 가능 |
 | 두 사람이 동시에 같은 조치를 처리 | `@Version` 낙관적 락 |
-| 상태 변경 이력은 수정·삭제 불가 | 추가만 하는 이력 테이블 |
+| 상태 변경 이력은 수정·삭제 불가 | `@Immutable` 엔티티 + 저장·조회만 있는 저장소 (삭제 메서드 없음) |
 | 협력사는 자기 회사 조치만 조회 | 조회 쿼리에 회사 ID 조건, 남의 것은 404 |
