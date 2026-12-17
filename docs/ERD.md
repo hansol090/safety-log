@@ -21,7 +21,6 @@ erDiagram
     INSPECTIONS ||--o{ INSPECTION_ANSWERS : "항목별 답"
 
     INSPECTION_ANSWERS ||--o| CORRECTIVE_ACTIONS : "부적합 → 조치"
-    RISK_ITEMS ||--o| CORRECTIVE_ACTIONS : "허용 불가 → 조치"
     COMPANIES ||--o{ CORRECTIVE_ACTIONS : "담당 회사"
     CORRECTIVE_ACTIONS ||--o{ ACTION_HISTORIES : "상태 변경 이력"
 
@@ -29,7 +28,6 @@ erDiagram
     RISK_ASSESSMENTS ||--o{ RISK_ITEMS : "유해·위험요인"
     SITES ||--o{ TBM_LOGS : "TBM 일지"
     TBM_LOGS ||--o{ TBM_ATTENDEES : "참석자"
-    TBM_LOGS }o--o{ RISK_ITEMS : "오늘 공유한 위험요인"
 
     COMPANIES {
         bigint id PK
@@ -93,14 +91,27 @@ erDiagram
     }
     RISK_ITEMS {
         bigint id PK
+        varchar task "작업"
+        varchar hazard "위험 요인"
         int frequency "빈도 1~5"
         int severity "강도 1~4"
-        int residual_risk "대책 후 재평가"
+        int score "빈도 x 강도"
+        varchar level "LOW / MEDIUM / HIGH / VERY_HIGH"
+        varchar measure "보통 이상이면 필수"
+        int residual_score "대책 후 점수, 원래보다 낮아야 함"
     }
     TBM_LOGS {
         bigint id PK
-        date work_date
+        bigint company_id FK "작성자 회사"
+        bigint leader_id FK "진행자"
+        date work_date "서버 기준 오늘"
         varchar work_content
+        varchar hazards "위험 요인과 대책"
+    }
+    TBM_ATTENDEES {
+        bigint id PK
+        varchar name
+        varchar company_name "이름+소속 중복 불가"
     }
 ```
 
@@ -118,4 +129,6 @@ erDiagram
 | 장비 조치가 모두 확인완료되면 장비 복구 | 남은 조치 수가 0이면 사용 중지 → 사용 가능 |
 | 두 사람이 동시에 같은 조치를 처리 | `@Version` 낙관적 락 |
 | 상태 변경 이력은 수정·삭제 불가 | `@Immutable` 엔티티 + 저장·조회만 있는 저장소 (삭제 메서드 없음) |
+| TBM은 작업 당일에만 기록 | 작업일은 서버 시계로 정하고, 지난 TBM은 참석자 추가도 409 |
+| 위험성 '보통' 이상은 감소 대책 필수 | 빈도×강도로 등급 계산, 대책 후 점수가 원래보다 낮지 않으면 400 |
 | 협력사는 자기 회사 조치만 조회 | 조회 쿼리에 회사 ID 조건, 남의 것은 404 |

@@ -34,7 +34,7 @@ public enum ErrorCode {
     FILE_EMPTY(HttpStatus.BAD_REQUEST, "업로드할 파일이 없어요."),
 
     // 413: 5MB 초과
-    FILE_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "이미지는 5MB까지 올릴 수 있어요."),
+    FILE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "이미지는 5MB까지 올릴 수 있어요."),
 
     // 415: 이미지가 아님 (파일 앞부분으로 판별)
     UNSUPPORTED_FILE_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "PNG, JPG, GIF, WebP 이미지만 올릴 수 있어요."),
@@ -111,6 +111,33 @@ public enum ErrorCode {
 
     // 404: 조치가 없거나, 협력사가 다른 회사 조치를 조회함
     ACTION_NOT_FOUND(HttpStatus.NOT_FOUND, "조치를 찾을 수 없어요."),
+
+    // 400: 구역이 그 사업장 소속이 아님
+    ZONE_NOT_IN_SITE(HttpStatus.BAD_REQUEST, "선택한 사업장의 구역이 아니에요."),
+
+    // 400: 같은 TBM에 같은 참석자(이름+소속)가 두 번
+    DUPLICATE_ATTENDEE(HttpStatus.BAD_REQUEST, "이미 참석자로 등록된 사람이에요."),
+
+    // 400: 빈도(1~5)·강도(1~4) 범위를 벗어남
+    INVALID_RISK_SCALE(HttpStatus.BAD_REQUEST, "빈도는 1~5, 강도는 1~4 사이로 입력해 주세요."),
+
+    // 400: 위험성 '보통' 이상인데 감소 대책이 없음
+    RISK_MEASURE_REQUIRED(HttpStatus.BAD_REQUEST, "위험성이 '보통' 이상인 항목은 감소 대책을 적어 주세요."),
+
+    // 400: 대책 후 빈도·강도가 없거나, 대책 후 점수가 원래보다 낮지 않음
+    INVALID_RESIDUAL_RISK(HttpStatus.BAD_REQUEST, "대책 후 빈도·강도를 입력하고, 원래 위험성보다 낮아야 해요."),
+
+    // 404: 구역이 없음
+    ZONE_NOT_FOUND(HttpStatus.NOT_FOUND, "구역을 찾을 수 없어요."),
+
+    // 404: TBM 일지가 없거나, 협력사가 다른 회사 TBM을 조회함
+    TBM_NOT_FOUND(HttpStatus.NOT_FOUND, "TBM 일지를 찾을 수 없어요."),
+
+    // 404: 위험성평가가 없음
+    RISK_ASSESSMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "위험성평가를 찾을 수 없어요."),
+
+    // 409: 작업일이 지난 TBM은 고칠 수 없음
+    TBM_LOCKED(HttpStatus.CONFLICT, "작업일이 지난 TBM 일지는 고칠 수 없어요."),
 
     // 404: 존재하지 않는 API 주소로 요청
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 주소를 찾을 수 없습니다."),
