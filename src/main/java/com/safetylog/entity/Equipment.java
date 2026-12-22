@@ -45,6 +45,10 @@ public class Equipment {
     @Column(nullable = false, length = 20)
     private EquipmentStatus status;
 
+    // QR 토큰 (QR에는 장비 번호 대신 추측할 수 없는 무작위 값을 넣음, 재발급하면 이전 QR은 무효)
+    @Column(name = "qr_token", length = 32, unique = true)
+    private String qrToken;
+
     // 법정 정기검사 만료일 (선택)
     @Column(name = "legal_inspection_due")
     private LocalDate legalInspectionDue;
@@ -71,6 +75,8 @@ public class Equipment {
         this.ownerCompany = ownerCompany;
         this.legalInspectionDue = legalInspectionDue;
         this.status = EquipmentStatus.PENDING_ENTRY;
+        // 등록할 때 QR 토큰도 함께 발급
+        this.qrToken = QrToken.generate();
     }
 
     // 처음 저장되기 직전에 등록 시각 기록
@@ -86,6 +92,27 @@ public class Equipment {
             throw new CustomException(ErrorCode.INVALID_STATUS_CHANGE);
         }
         this.status = next;
+    }
+
+    // 지금 상태에서 이 주기의 점검을 할 수 있는지 (반입 점검은 반입 대기 장비만, 정기 점검은 사용 가능 장비만)
+    public boolean canBeInspected(InspectionCycle cycle) {
+        return cycle == InspectionCycle.ENTRY
+                ? status == EquipmentStatus.PENDING_ENTRY
+                : status == EquipmentStatus.AVAILABLE;
+    }
+
+    // QR 토큰이 없으면 발급 (토큰 컬럼이 생기기 전에 등록된 장비용)
+    public String ensureQrToken() {
+        if (qrToken == null) {
+            qrToken = QrToken.generate();
+        }
+        return qrToken;
+    }
+
+    // QR 재발급 (라벨 분실·훼손 시: 새 토큰으로 바꿔 이전 QR은 더 이상 열리지 않게)
+    public String reissueQrToken() {
+        qrToken = QrToken.generate();
+        return qrToken;
     }
 
     // 이 장비를 볼 수 있는지: 협력사 담당자는 자기 회사가 반입한 장비만
@@ -119,6 +146,10 @@ public class Equipment {
 
     public EquipmentStatus getStatus() {
         return status;
+    }
+
+    public String getQrToken() {
+        return qrToken;
     }
 
     public LocalDate getLegalInspectionDue() {

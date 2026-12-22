@@ -81,7 +81,7 @@ public class InspectionService {
         String periodKey = PeriodKey.of(cycle, LocalDateTime.now(clock).toLocalDate());
         boolean done = inspectionRepository.existsByEquipmentIdAndCycleAndPeriodKey(equipmentId, cycle, periodKey);
         return new InspectionFormResponse(equipment.getId(), equipment.getManageNo(), equipment.getStatus(),
-                periodKey, done, canInspect(equipment.getStatus(), cycle), ChecklistTemplateResponse.detail(template));
+                periodKey, done, equipment.canBeInspected(cycle), ChecklistTemplateResponse.detail(template));
     }
 
     // 점검 결과 저장
@@ -107,7 +107,7 @@ public class InspectionService {
             throw new CustomException(ErrorCode.FORBIDDEN);
         }
         // 지금 상태에서 할 수 있는 점검인지 (반입 점검은 반입 대기, 정기 점검은 사용 가능 장비만)
-        if (!canInspect(equipment.getStatus(), cycle)) {
+        if (!equipment.canBeInspected(cycle)) {
             throw new CustomException(ErrorCode.EQUIPMENT_NOT_INSPECTABLE);
         }
 
@@ -180,13 +180,6 @@ public class InspectionService {
                     answer, equipment, now.toLocalDate().plusDays(actionDueDays), now));
             historyRepository.save(action.createdHistory(inspector, now));
         }
-    }
-
-    // 상태별로 할 수 있는 점검
-    private boolean canInspect(EquipmentStatus status, InspectionCycle cycle) {
-        return cycle == InspectionCycle.ENTRY
-                ? status == EquipmentStatus.PENDING_ENTRY
-                : status == EquipmentStatus.AVAILABLE;
     }
 
     // 점검 결과에 따른 장비 상태 변경

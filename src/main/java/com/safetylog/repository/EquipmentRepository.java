@@ -48,4 +48,14 @@ public interface EquipmentRepository extends JpaRepository<Equipment, Long> {
             """)
     List<Equipment> findForDashboard(@Param("siteId") Long siteId, @Param("companyId") Long companyId,
                                      @Param("removed") EquipmentStatus removed);
+
+    // QR 토큰으로 장비 찾기 (화면에 보여 줄 사업장·종류·반입 회사까지 한 번에)
+    @Query("""
+            select e from Equipment e
+            join fetch e.site
+            join fetch e.type
+            join fetch e.ownerCompany
+            where e.qrToken = :token
+            """)
+    Optional<Equipment> findByQrToken(@Param("token") String token);
 }

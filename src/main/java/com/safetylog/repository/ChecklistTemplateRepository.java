@@ -41,4 +41,7 @@ public interface ChecklistTemplateRepository extends JpaRepository<ChecklistTemp
             where t.active = true and t.equipmentType is not null
             """)
     List<ActiveTemplateKey> findActiveEquipmentKeys();
+
+    // 장비 종류의 사용 중인 점검표 (QR 화면에서 주기별로 보여 줌)
+    List<ChecklistTemplate> findByEquipmentTypeIdAndActiveTrue(Long equipmentTypeId);
 }

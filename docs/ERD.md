@@ -44,6 +44,7 @@ erDiagram
         bigint id PK
         bigint type_id FK
         varchar manage_no UK "관리번호"
+        varchar qr_token "QR용 무작위 토큰, 재발급 가능"
         varchar status "반입대기 / 사용가능 / 사용중지 / 반출"
         date legal_inspection_due "정기검사 만료일"
     }

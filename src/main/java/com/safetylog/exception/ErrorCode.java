@@ -130,6 +130,9 @@ public enum ErrorCode {
     // 404: 구역이 없음
     ZONE_NOT_FOUND(HttpStatus.NOT_FOUND, "구역을 찾을 수 없어요."),
 
+    // 404: 없는 QR이거나, 재발급으로 무효가 된 QR이거나, 협력사가 다른 회사 장비 QR을 찍음
+    QR_NOT_FOUND(HttpStatus.NOT_FOUND, "등록되지 않았거나 더 이상 쓰지 않는 QR이에요."),
+
     // 404: TBM 일지가 없거나, 협력사가 다른 회사 TBM을 조회함
     TBM_NOT_FOUND(HttpStatus.NOT_FOUND, "TBM 일지를 찾을 수 없어요."),
 

@@ -48,4 +48,16 @@ public interface InspectionRepository extends JpaRepository<Inspection, Long> {
             """)
     List<DoneInspection> findDone(@Param("cycles") Collection<InspectionCycle> cycles,
                                   @Param("periodKeys") Collection<String> periodKeys);
+
+    // 장비 한 대의 이번 기간 점검 완료 목록 (QR 화면용)
+    @Query("""
+            select new com.safetylog.dto.DoneInspection(i.equipment.id, i.cycle)
+            from Inspection i
+            where i.equipment.id = :equipmentId
+              and i.cycle in :cycles
+              and i.periodKey in :periodKeys
+            """)
+    List<DoneInspection> findDoneForEquipment(@Param("equipmentId") Long equipmentId,
+                                              @Param("cycles") Collection<InspectionCycle> cycles,
+                                              @Param("periodKeys") Collection<String> periodKeys);
 }

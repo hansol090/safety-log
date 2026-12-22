@@ -50,6 +50,11 @@ dependencies {
 	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.6'
 	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.6'
 
+	// ===== QR 코드 =====
+	// ZXing: 장비 QR 코드 이미지(PNG) 생성 (core: QR 계산, javase: 이미지로 변환)
+	implementation 'com.google.zxing:core:3.5.3'
+	implementation 'com.google.zxing:javase:3.5.3'
+
 	// ===== 개발 편의 =====
 	// 코드 수정 시 서버 자동 재시작
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'

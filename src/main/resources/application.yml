@@ -62,6 +62,8 @@ cors:
 # 사용자 기준 시간대: 일·주·월 점검 기간과 기한 초과를 계산할 때 사용 (TimeConfig에서 사용)
 app:
   time-zone: ${APP_TIME_ZONE:Asia/Seoul}
+  # 장비 QR이 가리킬 화면 주소 앞부분 (QR 내용 = 이 주소 + /qr/토큰, 배포 후에는 실제 화면 주소로)
+  qr-base-url: ${QR_BASE_URL:http://localhost:5173}
   # 점검 불량으로 만들어지는 조치 요청의 기본 기한 (점검일로부터 며칠)
   action-due-days: ${ACTION_DUE_DAYS:3}
 
