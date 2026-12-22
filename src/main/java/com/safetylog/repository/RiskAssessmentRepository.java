@@ -1,5 +1,9 @@
 package com.safetylog.repository;
 
+import java.util.Collection;
+import org.springframework.data.domain.Pageable;
+import com.safetylog.entity.RiskLevel;
+import com.safetylog.dto.RiskHighlight;
 import com.safetylog.entity.RiskAssessment;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -32,4 +36,16 @@ public interface RiskAssessmentRepository extends JpaRepository<RiskAssessment, 
             where r.id = :id
             """)
     Optional<RiskAssessment> findDetail(@Param("id") Long id);
+
+    // 높음 이상 항목이 있는 최근 평가 (항목 수까지 집계, 개수는 Pageable로 제한)
+    @Query("""
+            select new com.safetylog.dto.RiskHighlight(r.id, r.title, r.assessedOn, count(i))
+            from RiskAssessment r join r.items i
+            where i.level in :levels
+              and (:siteId is null or r.site.id = :siteId)
+            group by r.id, r.title, r.assessedOn
+            order by r.assessedOn desc, r.id desc
+            """)
+    List<RiskHighlight> findHighlights(@Param("siteId") Long siteId, @Param("levels") Collection<RiskLevel> levels,
+                                       Pageable pageable);
 }

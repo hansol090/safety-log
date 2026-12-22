@@ -1,5 +1,7 @@
 package com.safetylog.repository;
 
+import java.time.LocalDate;
+import com.safetylog.dto.StatusCount;
 import com.safetylog.entity.ActionStatus;
 import com.safetylog.entity.CorrectiveAction;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -40,4 +42,31 @@ public interface CorrectiveActionRepository extends JpaRepository<CorrectiveActi
 
     // 장비에 아직 확인완료되지 않은 조치가 몇 건인지 (0건이면 장비 복구)
     long countByEquipmentIdAndStatusNot(Long equipmentId, ActionStatus status);
+
+    // 끝나지 않은 조치의 상태별 건수 (회사·사업장 조건이 null이면 건너뜀)
+    @Query("""
+            select new com.safetylog.dto.StatusCount(a.status, count(a))
+            from CorrectiveAction a
+            where a.status <> :verified
+              and (:companyId is null or a.assigneeCompany.id = :companyId)
+              and (:siteId is null or a.equipment.site.id = :siteId)
+            group by a.status
+            """)
+    List<StatusCount> countOpenByStatus(@Param("companyId") Long companyId, @Param("siteId") Long siteId,
+                                        @Param("verified") ActionStatus verified);
+
+    // 기한이 지난 조치 (확인완료 제외, 기한이 오래된 순)
+    @Query("""
+            select a from CorrectiveAction a
+            join fetch a.equipment e
+            join fetch a.assigneeCompany
+            join fetch a.answer
+            where a.status <> :verified
+              and a.dueDate < :today
+              and (:companyId is null or a.assigneeCompany.id = :companyId)
+              and (:siteId is null or e.site.id = :siteId)
+            order by a.dueDate asc, a.id asc
+            """)
+    List<CorrectiveAction> findOverdue(@Param("companyId") Long companyId, @Param("siteId") Long siteId,
+                                       @Param("today") LocalDate today, @Param("verified") ActionStatus verified);
 }

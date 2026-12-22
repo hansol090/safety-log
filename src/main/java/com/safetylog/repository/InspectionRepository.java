@@ -1,5 +1,7 @@
 package com.safetylog.repository;
 
+import java.util.Collection;
+import com.safetylog.dto.DoneInspection;
 import com.safetylog.entity.Inspection;
 import com.safetylog.entity.InspectionCycle;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -35,4 +37,15 @@ public interface InspectionRepository extends JpaRepository<Inspection, Long> {
             where i.id = :id
             """)
     Optional<Inspection> findDetail(@Param("id") Long id);
+
+    // 이번 기간에 점검을 마친 (장비, 주기) 목록 (일일·주간·월간 기간 키는 모양이 서로 달라 한 번에 조회 가능)
+    @Query("""
+            select new com.safetylog.dto.DoneInspection(i.equipment.id, i.cycle)
+            from Inspection i
+            where i.equipment is not null
+              and i.cycle in :cycles
+              and i.periodKey in :periodKeys
+            """)
+    List<DoneInspection> findDone(@Param("cycles") Collection<InspectionCycle> cycles,
+                                  @Param("periodKeys") Collection<String> periodKeys);
 }

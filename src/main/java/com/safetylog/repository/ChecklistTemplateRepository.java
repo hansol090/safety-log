@@ -1,5 +1,6 @@
 package com.safetylog.repository;
 
+import com.safetylog.dto.ActiveTemplateKey;
 import com.safetylog.entity.ChecklistTemplate;
 import com.safetylog.entity.InspectionCycle;
 import com.safetylog.entity.InspectionTarget;
@@ -32,4 +33,12 @@ public interface ChecklistTemplateRepository extends JpaRepository<ChecklistTemp
     List<ChecklistTemplate> search(@Param("target") InspectionTarget target,
                                    @Param("cycle") InspectionCycle cycle,
                                    @Param("active") Boolean active);
+
+    // 사용 중인 장비 점검표의 (장비 종류, 주기) 목록
+    @Query("""
+            select new com.safetylog.dto.ActiveTemplateKey(t.equipmentType.id, t.cycle)
+            from ChecklistTemplate t
+            where t.active = true and t.equipmentType is not null
+            """)
+    List<ActiveTemplateKey> findActiveEquipmentKeys();
 }

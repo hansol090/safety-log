@@ -36,4 +36,16 @@ public interface EquipmentRepository extends JpaRepository<Equipment, Long> {
                            @Param("status") EquipmentStatus status,
                            @Param("typeId") Long typeId,
                            @Param("ownerCompanyId") Long ownerCompanyId);
+
+    // 대시보드용 장비 목록 (반출 제외, 사업장·회사 조건이 null이면 건너뜀, 종류·반입 회사까지 한 번에)
+    @Query("""
+            select e from Equipment e
+            join fetch e.type
+            join fetch e.ownerCompany
+            where e.status <> :removed
+              and (:siteId is null or e.site.id = :siteId)
+              and (:companyId is null or e.ownerCompany.id = :companyId)
+            """)
+    List<Equipment> findForDashboard(@Param("siteId") Long siteId, @Param("companyId") Long companyId,
+                                     @Param("removed") EquipmentStatus removed);
 }
