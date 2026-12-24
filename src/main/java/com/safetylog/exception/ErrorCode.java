@@ -139,6 +139,9 @@ public enum ErrorCode {
     // 404: 위험성평가가 없음
     RISK_ASSESSMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "위험성평가를 찾을 수 없어요."),
 
+    // 400: 엑셀 기간이 거꾸로이거나 너무 김 (한 번에 최대 92일)
+    INVALID_EXPORT_PERIOD(HttpStatus.BAD_REQUEST, "기간을 확인해 주세요. 시작일이 끝일보다 늦을 수 없고, 한 번에 92일까지 받을 수 있어요."),
+
     // 409: 작업일이 지난 TBM은 고칠 수 없음
     TBM_LOCKED(HttpStatus.CONFLICT, "작업일이 지난 TBM 일지는 고칠 수 없어요."),
 

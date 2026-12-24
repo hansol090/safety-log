@@ -52,6 +52,9 @@ public class SecurityConfig {
         configuration.setAllowedHeaders(
                 List.of("*"));
 
+        // 엑셀 파일 이름이 담긴 헤더를 프론트(다른 주소)의 자바스크립트가 읽을 수 있게 공개
+        configuration.setExposedHeaders(List.of("Content-Disposition"));
+
         // 쿠키를 함께 보내는 요청은 허용하지 않음 (토큰은 쿠키가 아니라 Authorization 헤더로 보내므로 필요 없음)
         configuration.setAllowCredentials(false);
 

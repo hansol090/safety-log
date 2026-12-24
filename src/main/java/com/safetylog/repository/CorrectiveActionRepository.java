@@ -69,4 +69,20 @@ public interface CorrectiveActionRepository extends JpaRepository<CorrectiveActi
             """)
     List<CorrectiveAction> findOverdue(@Param("companyId") Long companyId, @Param("siteId") Long siteId,
                                        @Param("today") LocalDate today, @Param("verified") ActionStatus verified);
+
+    // 엑셀용 조치 목록 (사업장·회사·상태 조건이 null이면 건너뜀, 기한이 가까운 순)
+    @Query("""
+            select a from CorrectiveAction a
+            join fetch a.equipment e
+            join fetch e.type
+            join fetch e.site s
+            join fetch a.assigneeCompany
+            join fetch a.answer
+            where (:siteId is null or s.id = :siteId)
+              and (:companyId is null or a.assigneeCompany.id = :companyId)
+              and (:status is null or a.status = :status)
+            order by a.dueDate asc, a.id asc
+            """)
+    List<CorrectiveAction> findForExport(@Param("siteId") Long siteId, @Param("companyId") Long companyId,
+                                         @Param("status") ActionStatus status);
 }

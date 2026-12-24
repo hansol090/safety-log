@@ -55,6 +55,10 @@ dependencies {
 	implementation 'com.google.zxing:core:3.5.3'
 	implementation 'com.google.zxing:javase:3.5.3'
 
+	// ===== 엑셀 =====
+	// Apache POI: 점검 기록·조치 현황을 .xlsx 파일로 만들기
+	implementation 'org.apache.poi:poi-ooxml:5.4.1'
+
 	// ===== 개발 편의 =====
 	// 코드 수정 시 서버 자동 재시작
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'

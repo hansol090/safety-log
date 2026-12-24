@@ -3,11 +3,13 @@ package com.safetylog.repository;
 import java.util.Collection;
 import com.safetylog.dto.DoneInspection;
 import com.safetylog.entity.Inspection;
+import com.safetylog.entity.InspectionAnswer;
 import com.safetylog.entity.InspectionCycle;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -60,4 +62,36 @@ public interface InspectionRepository extends JpaRepository<Inspection, Long> {
     List<DoneInspection> findDoneForEquipment(@Param("equipmentId") Long equipmentId,
                                               @Param("cycles") Collection<InspectionCycle> cycles,
                                               @Param("periodKeys") Collection<String> periodKeys);
+
+    // 엑셀용 점검 기록 (기간·사업장·회사 조건, 표에 쓸 장비·종류·회사·사업장·점검자를 한 번에 가져옴)
+    @Query("""
+            select i from Inspection i
+            join fetch i.equipment e
+            join fetch e.type
+            join fetch e.ownerCompany
+            join fetch e.site s
+            join fetch i.inspector
+            where i.inspectedAt >= :start and i.inspectedAt < :end
+              and (:siteId is null or s.id = :siteId)
+              and (:companyId is null or e.ownerCompany.id = :companyId)
+            order by i.inspectedAt asc, i.id asc
+            """)
+    List<Inspection> findForExport(@Param("siteId") Long siteId, @Param("companyId") Long companyId,
+                                   @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    // 엑셀용 불량 항목 (위와 같은 조건, 점검 기록 하나당 쿼리가 따로 나가지 않게 한 번에)
+    @Query("""
+            select a from InspectionAnswer a
+            join fetch a.inspection i
+            join i.equipment e
+            where a.ok = false
+              and i.inspectedAt >= :start and i.inspectedAt < :end
+              and (:siteId is null or e.site.id = :siteId)
+              and (:companyId is null or e.ownerCompany.id = :companyId)
+            order by i.inspectedAt asc, i.id asc, a.seq asc
+            """)
+    List<InspectionAnswer> findFailedAnswersForExport(@Param("siteId") Long siteId,
+                                                      @Param("companyId") Long companyId,
+                                                      @Param("start") LocalDateTime start,
+                                                      @Param("end") LocalDateTime end);
 }
