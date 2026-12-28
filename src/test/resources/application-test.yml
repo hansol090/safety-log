@@ -26,3 +26,8 @@ JWT_SECRET: safetylog-test-secret-key-0123456789-abcdef
 # 테스트 업로드 파일은 build 폴더 아래에 (gradle clean 때 함께 지워짐)
 file:
   storage-dir: build/test-uploads
+
+# 테스트 중에 예약 작업이 끼어들지 않게 미점검 알림 작업을 끔 (테스트는 서비스를 직접 호출)
+app:
+  missed-inspection:
+    cron: "-"

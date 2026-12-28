@@ -4,6 +4,7 @@ import com.safetylog.dto.ChecklistTemplateResponse;
 import com.safetylog.dto.InspectionFormResponse;
 import com.safetylog.dto.InspectionRequest;
 import com.safetylog.dto.InspectionResponse;
+import com.safetylog.dto.ZoneInspectionFormResponse;
 import com.safetylog.entity.*;
 import com.safetylog.exception.CustomException;
 import com.safetylog.exception.ErrorCode;
@@ -14,6 +15,7 @@ import com.safetylog.repository.EquipmentRepository;
 import com.safetylog.repository.InspectionRepository;
 import com.safetylog.repository.StoredFileRepository;
 import com.safetylog.repository.UserRepository;
+import com.safetylog.repository.ZoneRepository;
 import com.safetylog.security.LoginUser;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -23,10 +25,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-// 장비 점검 (반입·일일·주간·월간): 결과 저장과 장비 상태 반영
+// 장비 점검 (반입·일일·주간·월간)과 구역 점검 (일일·주간·월간): 결과 저장과 장비 상태 반영
 @Service
 @Transactional(readOnly = true)
 public class InspectionService {
@@ -51,12 +54,14 @@ public class InspectionService {
     private final ActionHistoryRepository historyRepository;
     // 조치 기본 기한 (점검일로부터 며칠)
     private final int actionDueDays;
+    // 구역 저장소 (구역 점검)
+    private final ZoneRepository zoneRepository;
 
     public InspectionService(InspectionRepository inspectionRepository, ChecklistTemplateRepository templateRepository,
                              StoredFileRepository fileRepository, UserRepository userRepository,
                              EquipmentRepository equipmentRepository, EntityManager entityManager, Clock clock,
                              CorrectiveActionRepository actionRepository, ActionHistoryRepository historyRepository,
-                             @Value("${app.action-due-days:3}") int actionDueDays) {
+                             @Value("${app.action-due-days:3}") int actionDueDays, ZoneRepository zoneRepository) {
         this.inspectionRepository = inspectionRepository;
         this.templateRepository = templateRepository;
         this.fileRepository = fileRepository;
@@ -67,6 +72,7 @@ public class InspectionService {
         this.actionRepository = actionRepository;
         this.historyRepository = historyRepository;
         this.actionDueDays = actionDueDays;
+        this.zoneRepository = zoneRepository;
     }
 
     // 점검 화면 정보: 장비의 종류·주기에 맞는 사용 중 점검표와 이번 기간 점검 여부
@@ -154,10 +160,74 @@ public class InspectionService {
     public InspectionResponse get(LoginUser loginUser, Long inspectionId) {
         Inspection inspection = inspectionRepository.findDetail(inspectionId)
                 .orElseThrow(() -> new CustomException(ErrorCode.INSPECTION_NOT_FOUND));
-        if (!inspection.getEquipment().isVisibleTo(loginUser.role(), loginUser.companyId())) {
+        // 구역 점검은 원청만, 장비 점검은 장비를 볼 수 있는 사람만 (아니면 없는 기록처럼 404)
+        boolean visible = inspection.getEquipment() == null
+                ? loginUser.role() != Role.CONTRACTOR
+                : inspection.getEquipment().isVisibleTo(loginUser.role(), loginUser.companyId());
+        if (!visible) {
             throw new CustomException(ErrorCode.INSPECTION_NOT_FOUND);
         }
         return InspectionResponse.detail(inspection);
+    }
+
+    // ===== 구역 점검 (9일 차) =====
+
+    // 구역 점검 화면 정보: 주기에 맞는 사용 중 구역 점검표와 이번 기간 점검 여부
+    public ZoneInspectionFormResponse getZoneForm(Long zoneId, InspectionCycle cycle) {
+        Zone zone = findZone(zoneId);
+        ChecklistTemplate template = templateRepository.findByTargetAndCycleAndActiveTrue(InspectionTarget.ZONE, cycle)
+                .orElseThrow(() -> new CustomException(ErrorCode.NO_ACTIVE_ZONE_TEMPLATE));
+        String periodKey = PeriodKey.of(cycle, LocalDate.now(clock));
+        boolean done = inspectionRepository.existsByZoneIdAndCycleAndPeriodKey(zoneId, cycle, periodKey);
+        return new ZoneInspectionFormResponse(zone.getId(), zone.getName(), zone.getSite().getName(), periodKey,
+                done, ChecklistTemplateResponse.detail(template));
+    }
+
+    // 구역 점검 결과 저장 (원청만: 컨트롤러에서 역할 검사)
+    @Transactional
+    public InspectionResponse inspectZone(LoginUser loginUser, Long zoneId, InspectionRequest request) {
+        Zone zone = findZone(zoneId);
+        ChecklistTemplate template = templateRepository.findById(request.templateId())
+                .orElseThrow(() -> new CustomException(ErrorCode.TEMPLATE_NOT_FOUND));
+        // 구역 점검표가 아니면 400 (장비 점검표로 구역을 점검할 수 없음)
+        if (template.getTarget() != InspectionTarget.ZONE) {
+            throw new CustomException(ErrorCode.TEMPLATE_MISMATCH);
+        }
+        // 점검하는 사이에 점검표가 사용 중지됐으면 409
+        if (!template.isActive()) {
+            throw new CustomException(ErrorCode.TEMPLATE_INACTIVE);
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+        InspectionCycle cycle = template.getCycle();
+        // 이미 이번 기간에 점검했으면 409 (동시 저장은 DB 유니크 제약 uk_inspections_zone_period가 막음)
+        if (inspectionRepository.existsByZoneIdAndCycleAndPeriodKey(zoneId, cycle,
+                PeriodKey.of(cycle, now.toLocalDate()))) {
+            throw new CustomException(ErrorCode.DUPLICATE_INSPECTION);
+        }
+        List<Inspection.AnswerInput> inputs = request.answers().stream()
+                .map(a -> new Inspection.AnswerInput(a.seq(), a.ok(), a.note(), findOwnPhoto(loginUser, a.photoFileId())))
+                .toList();
+        User inspector = userRepository.getReferenceById(loginUser.id());
+        // 항목 답 검사·결과 계산은 장비 점검과 같은 엔티티 규칙을 사용
+        Inspection inspection = Inspection.ofZone(zone, template, inspector, now, inputs, request.memo());
+        try {
+            inspectionRepository.saveAndFlush(inspection);
+        } catch (DataIntegrityViolationException e) {
+            throw new CustomException(ErrorCode.DUPLICATE_INSPECTION);
+        }
+        // 구역 불량은 조치 요청을 자동으로 만들지 않음 (조치는 장비를 반입한 회사에 배정하는 구조라서, 구역은 원청이 직접 처리)
+        return InspectionResponse.detail(inspection);
+    }
+
+    // 구역의 점검 이력 (최신순)
+    public List<InspectionResponse> zoneHistory(Long zoneId) {
+        findZone(zoneId);
+        return inspectionRepository.findZoneHistory(zoneId).stream().map(InspectionResponse::summary).toList();
+    }
+
+    // 구역 찾기 (없으면 404)
+    private Zone findZone(Long zoneId) {
+        return zoneRepository.findById(zoneId).orElseThrow(() -> new CustomException(ErrorCode.ZONE_NOT_FOUND));
     }
 
     // 로그인 사용자가 볼 수 있는 장비 찾기 (없거나 협력사가 다른 회사 장비면 404)

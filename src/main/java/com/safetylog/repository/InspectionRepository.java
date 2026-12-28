@@ -29,11 +29,12 @@ public interface InspectionRepository extends JpaRepository<Inspection, Long> {
             """)
     List<Inspection> findHistory(@Param("equipmentId") Long equipmentId);
 
-    // 점검 기록 상세 (권한 확인에 필요한 장비·반입 회사까지 함께)
+    // 점검 기록 상세 (권한 확인에 필요한 장비·반입 회사까지 함께, 구역 점검이면 장비 대신 구역)
     @Query("""
             select i from Inspection i
-            join fetch i.equipment e
-            join fetch e.ownerCompany
+            left join fetch i.equipment e
+            left join fetch e.ownerCompany
+            left join fetch i.zone
             join fetch i.inspector
             join fetch i.template
             where i.id = :id
@@ -94,4 +95,25 @@ public interface InspectionRepository extends JpaRepository<Inspection, Long> {
                                                       @Param("companyId") Long companyId,
                                                       @Param("start") LocalDateTime start,
                                                       @Param("end") LocalDateTime end);
+
+    // 같은 구역·주기·기간에 이미 점검했는지 (구역 점검 중복 사전 차단)
+    boolean existsByZoneIdAndCycleAndPeriodKey(Long zoneId, InspectionCycle cycle, String periodKey);
+
+    // 구역의 점검 이력 (최신순)
+    @Query("""
+            select i from Inspection i
+            join fetch i.inspector
+            join fetch i.template
+            join fetch i.zone
+            where i.zone.id = :zoneId
+            order by i.inspectedAt desc, i.id desc
+            """)
+    List<Inspection> findZoneHistory(@Param("zoneId") Long zoneId);
+
+    // 이번 기간에 점검을 마친 구역 ID 목록 (미점검 알림용)
+    @Query("""
+            select i.zone.id from Inspection i
+            where i.zone is not null and i.cycle = :cycle and i.periodKey = :periodKey
+            """)
+    List<Long> findDoneZoneIds(@Param("cycle") InspectionCycle cycle, @Param("periodKey") String periodKey);
 }

@@ -45,6 +45,11 @@ public class ChecklistTemplateService {
                 && templateRepository.existsByEquipmentTypeIdAndCycleAndActiveTrue(type.getId(), request.cycle())) {
             throw new CustomException(ErrorCode.DUPLICATE_ACTIVE_TEMPLATE);
         }
+        // 구역 점검표도 주기마다 사용 중인 것이 하나만 (구역 점검 화면에서 열 점검표를 하나로 정하기 위해)
+        if (request.target() == InspectionTarget.ZONE
+                && templateRepository.existsByTargetAndCycleAndActiveTrue(InspectionTarget.ZONE, request.cycle())) {
+            throw new CustomException(ErrorCode.DUPLICATE_ACTIVE_ZONE_TEMPLATE);
+        }
         // 대상·종류·주기·항목 규칙 검사와 생성은 엔티티가 함 (규칙 위반이면 400)
         List<String> items = request.items().stream().map(String::trim).toList();
         ChecklistTemplate template = ChecklistTemplate.create(

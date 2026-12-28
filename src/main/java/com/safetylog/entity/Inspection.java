@@ -27,7 +27,7 @@ public class Inspection {
     @JoinColumn(name = "equipment_id")
     private Equipment equipment;
 
-    // 점검한 구역 (구역 점검일 때, 이후 단계에서 사용)
+    // 점검한 구역 (구역 점검일 때)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "zone_id")
     private Zone zone;
@@ -80,6 +80,24 @@ public class Inspection {
     // 장비 점검 기록 만들기: 점검표의 모든 항목에 정확히 한 번씩 답했는지, 불량에 사유가 있는지 검사
     public static Inspection ofEquipment(Equipment equipment, ChecklistTemplate template, User inspector,
                                          LocalDateTime now, List<AnswerInput> inputs, String memo) {
+        Inspection inspection = build(template, inspector, now, inputs, memo);
+        inspection.target = InspectionTarget.EQUIPMENT;
+        inspection.equipment = equipment;
+        return inspection;
+    }
+
+    // 구역 점검 기록 만들기 (9일 차): 규칙은 장비 점검과 같고 대상만 구역
+    public static Inspection ofZone(Zone zone, ChecklistTemplate template, User inspector,
+                                    LocalDateTime now, List<AnswerInput> inputs, String memo) {
+        Inspection inspection = build(template, inspector, now, inputs, memo);
+        inspection.target = InspectionTarget.ZONE;
+        inspection.zone = zone;
+        return inspection;
+    }
+
+    // 장비·구역 공통: 항목 답 검사, 기간 키, 결과 계산
+    private static Inspection build(ChecklistTemplate template, User inspector, LocalDateTime now,
+                                    List<AnswerInput> inputs, String memo) {
         // 항목 번호 → 답 (같은 번호가 두 번 오면 잘못된 입력)
         Map<Integer, AnswerInput> bySeq = new HashMap<>();
         for (AnswerInput input : inputs) {
@@ -95,8 +113,6 @@ public class Inspection {
         }
 
         Inspection inspection = new Inspection();
-        inspection.target = InspectionTarget.EQUIPMENT;
-        inspection.equipment = equipment;
         inspection.template = template;
         inspection.cycle = template.getCycle();
         inspection.periodKey = PeriodKey.of(template.getCycle(), now.toLocalDate());
@@ -137,6 +153,10 @@ public class Inspection {
 
     public Equipment getEquipment() {
         return equipment;
+    }
+
+    public Zone getZone() {
+        return zone;
     }
 
     public ChecklistTemplate getTemplate() {

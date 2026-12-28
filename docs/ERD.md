@@ -28,6 +28,8 @@ erDiagram
     RISK_ASSESSMENTS ||--o{ RISK_ITEMS : "유해·위험요인"
     SITES ||--o{ TBM_LOGS : "TBM 일지"
     TBM_LOGS ||--o{ TBM_ATTENDEES : "참석자"
+    USERS ||--o{ NOTIFICATIONS : "받는 사람"
+    SITES ||--o{ NOTIFICATIONS : "사업장"
 
     COMPANIES {
         bigint id PK
@@ -114,6 +116,16 @@ erDiagram
         varchar name
         varchar company_name "이름+소속 중복 불가"
     }
+    NOTIFICATIONS {
+        bigint id PK
+        bigint user_id FK
+        varchar type "MISSED_INSPECTION"
+        bigint site_id FK
+        varchar period_key "같은 사람·종류·사업장·기간은 한 번"
+        varchar title
+        varchar message
+        timestamp read_at "안 읽었으면 비어 있음"
+    }
 ```
 
 ## 핵심 규칙
@@ -133,3 +145,7 @@ erDiagram
 | TBM은 작업 당일에만 기록 | 작업일은 서버 시계로 정하고, 지난 TBM은 참석자 추가도 409 |
 | 위험성 '보통' 이상은 감소 대책 필수 | 빈도×강도로 등급 계산, 대책 후 점수가 원래보다 낮지 않으면 400 |
 | 협력사는 자기 회사 조치만 조회 | 조회 쿼리에 회사 ID 조건, 남의 것은 404 |
+| 같은 구역·같은 주기·같은 기간 점검은 한 번만 | `UNIQUE (zone_id, cycle, period_key)`, 구역 점검은 원청(관리자·점검자)만 |
+| 구역 점검표는 주기마다 사용 중인 것 하나 | 만들 때 같은 주기 사용 중 구역 점검표가 있으면 409 |
+| 미점검 알림은 같은 사람에게 하루 한 번 | `UNIQUE (user_id, type, site_id, period_key)` + 만들기 전 확인, 예약 작업을 다시 돌려도 중복 없음 |
+| 알림은 본인 것만 | 토큰의 사용자 ID로만 조회, 남의 알림은 404 |

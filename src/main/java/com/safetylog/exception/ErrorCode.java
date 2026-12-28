@@ -83,7 +83,7 @@ public enum ErrorCode {
     FAIL_NOTE_REQUIRED(HttpStatus.BAD_REQUEST, "불량 항목에는 사유를 적어 주세요."),
 
     // 400: 이 장비의 종류에 맞지 않는 점검표 (다른 종류 장비용, 구역용)
-    TEMPLATE_MISMATCH(HttpStatus.BAD_REQUEST, "이 장비에 쓸 수 없는 점검표예요."),
+    TEMPLATE_MISMATCH(HttpStatus.BAD_REQUEST, "이 대상에 쓸 수 없는 점검표예요."),
 
     // 400: 없는 사진이거나 다른 사람이 올린 사진
     INVALID_PHOTO(HttpStatus.BAD_REQUEST, "본인이 올린 사진만 붙일 수 있어요."),
@@ -141,6 +141,15 @@ public enum ErrorCode {
 
     // 400: 엑셀 기간이 거꾸로이거나 너무 김 (한 번에 최대 92일)
     INVALID_EXPORT_PERIOD(HttpStatus.BAD_REQUEST, "기간을 확인해 주세요. 시작일이 끝일보다 늦을 수 없고, 한 번에 92일까지 받을 수 있어요."),
+
+    // 409: 구역 점검표는 주기마다 사용 중인 것이 하나만 있어야 함
+    DUPLICATE_ACTIVE_ZONE_TEMPLATE(HttpStatus.CONFLICT, "같은 주기에 사용 중인 구역 점검표가 이미 있어요. 기존 점검표를 사용 중지한 뒤 만들어 주세요."),
+
+    // 404: 이 주기에 사용 중인 구역 점검표가 없음
+    NO_ACTIVE_ZONE_TEMPLATE(HttpStatus.NOT_FOUND, "이 주기에 사용 중인 구역 점검표가 없어요."),
+
+    // 404: 알림이 없거나 다른 사람의 알림
+    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없어요."),
 
     // 409: 작업일이 지난 TBM은 고칠 수 없음
     TBM_LOCKED(HttpStatus.CONFLICT, "작업일이 지난 TBM 일지는 고칠 수 없어요."),

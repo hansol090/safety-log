@@ -14,6 +14,8 @@ public record InspectionResponse(
         Long id,
         Long equipmentId,
         String manageNo,
+        Long zoneId,
+        String zoneName,
         Long templateId,
         String templateName,
         InspectionCycle cycle,
@@ -43,9 +45,12 @@ public record InspectionResponse(
         return of(i, answers);
     }
 
-    // 공통 변환
+    // 공통 변환 (장비 점검이면 장비 칸, 구역 점검이면 구역 칸만 채움: 빈 칸은 JSON에서 빠짐)
     private static InspectionResponse of(Inspection i, List<Answer> answers) {
-        return new InspectionResponse(i.getId(), i.getEquipment().getId(), i.getEquipment().getManageNo(),
+        var e = i.getEquipment();
+        var z = i.getZone();
+        return new InspectionResponse(i.getId(), e == null ? null : e.getId(), e == null ? null : e.getManageNo(),
+                z == null ? null : z.getId(), z == null ? null : z.getName(),
                 i.getTemplate().getId(), i.getTemplate().getName(), i.getCycle(), i.getPeriodKey(),
                 i.getResult(), i.getInspector().getName(), i.getMemo(), i.getInspectedAt(), answers);
     }

@@ -66,6 +66,9 @@ app:
   qr-base-url: ${QR_BASE_URL:http://localhost:5173}
   # 점검 불량으로 만들어지는 조치 요청의 기본 기한 (점검일로부터 며칠)
   action-due-days: ${ACTION_DUE_DAYS:3}
+  # 미점검 알림 시각 (초 분 시 일 월 요일, 기본 매일 16시, "-"이면 끔)
+  missed-inspection:
+    cron: ${MISSED_INSPECTION_CRON:0 0 16 * * *}
 
 # 이미지 저장 폴더 (도커에서는 볼륨에 연결된 /app/uploads)
 file:

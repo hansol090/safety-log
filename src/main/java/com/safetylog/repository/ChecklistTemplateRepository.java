@@ -44,4 +44,10 @@ public interface ChecklistTemplateRepository extends JpaRepository<ChecklistTemp
 
     // 장비 종류의 사용 중인 점검표 (QR 화면에서 주기별로 보여 줌)
     List<ChecklistTemplate> findByEquipmentTypeIdAndActiveTrue(Long equipmentTypeId);
+
+    // 대상·주기로 사용 중인 점검표 찾기 (구역 점검표는 장비 종류가 없어 대상으로 찾음)
+    Optional<ChecklistTemplate> findByTargetAndCycleAndActiveTrue(InspectionTarget target, InspectionCycle cycle);
+
+    // 대상·주기에 사용 중인 점검표가 있는지 (구역 점검표도 주기마다 하나만 사용)
+    boolean existsByTargetAndCycleAndActiveTrue(InspectionTarget target, InspectionCycle cycle);
 }
