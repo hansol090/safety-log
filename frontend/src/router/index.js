@@ -2,11 +2,18 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { auth } from '@/stores/auth'
 import LoginView from '@/views/LoginView.vue'
 import DashboardView from '@/views/DashboardView.vue'
+import EquipmentListView from '@/views/EquipmentListView.vue'
+import EquipmentDetailView from '@/views/EquipmentDetailView.vue'
+import InspectionView from '@/views/InspectionView.vue'
 
 // 화면 주소 목록 (meta.public: 로그인 없이 볼 수 있는 화면)
 const routes = [
   { path: '/login', name: 'login', component: LoginView, meta: { public: true } },
   { path: '/', name: 'dashboard', component: DashboardView },
+  // 장비 목록 → 장비 상세(주기별 점검 상태·이력) → 점검 화면
+  { path: '/equipment', name: 'equipment', component: EquipmentListView },
+  { path: '/equipment/:id', name: 'equipment-detail', component: EquipmentDetailView, props: true },
+  { path: '/equipment/:id/inspect/:cycle', name: 'inspect', component: InspectionView, props: true },
 ]
 
 const router = createRouter({

@@ -79,7 +79,9 @@ watch(siteId, load)
         <div class="bar"><div :class="{ full: percent(c) === 100 }" :style="{ width: percent(c) + '%' }"></div></div>
         <ul v-if="c.missing.length" class="missing">
           <li v-for="m in c.missing" :key="m.equipmentId">
-            {{ m.manageNo }} <span class="muted">{{ m.typeName }} · {{ m.ownerCompanyName }}</span>
+            <!-- 누르면 바로 그 장비의 점검 화면 -->
+            <RouterLink :to="`/equipment/${m.equipmentId}/inspect/${c.cycle}`">{{ m.manageNo }}</RouterLink>
+            <span class="muted">{{ m.typeName }} · {{ m.ownerCompanyName }}</span>
           </li>
         </ul>
         <p v-else class="muted">남은 점검 없음</p>
@@ -113,7 +115,7 @@ watch(siteId, load)
         <thead><tr><th>장비</th><th>불량 항목</th><th>담당</th><th>상태</th><th>기한</th></tr></thead>
         <tbody>
           <tr v-for="a in data.overdueActions" :key="a.id">
-            <td>{{ a.manageNo }}</td>
+            <td><RouterLink :to="`/equipment/${a.equipmentId}`">{{ a.manageNo }}</RouterLink></td>
             <td>{{ a.itemContent }}</td>
             <td>{{ a.assigneeCompanyName }}</td>
             <td>{{ actionStatusLabel[a.status] }}</td>

@@ -36,7 +36,12 @@ async function onLogout() {
 <template>
   <!-- 로그인했을 때만 위쪽 머리글 -->
   <header v-if="auth.user" class="topbar">
-    <strong class="brand">안전일지</strong>
+    <div class="nav">
+      <strong class="brand">안전일지</strong>
+      <!-- 메뉴 (지금 화면은 굵게) -->
+      <RouterLink to="/">대시보드</RouterLink>
+      <RouterLink to="/equipment">장비</RouterLink>
+    </div>
     <div class="me">
       <!-- 안 읽은 알림이 있으면 숫자 표시 -->
       <span class="bell" :class="{ on: unread > 0 }">알림 {{ unread }}</span>
