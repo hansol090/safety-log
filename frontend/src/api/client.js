@@ -18,15 +18,17 @@ export class ApiError extends Error {
 // API 호출 (path는 '/dashboard'처럼 /api 뒤 부분)
 export async function api(path, { method = 'GET', body, retry = true } = {}) {
   const headers = {}
-  // 보낼 본문이 있으면 JSON으로
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // 파일 업로드(FormData)는 브라우저가 경계값까지 넣어 형식을 정하므로 그대로 보냄
+  const isForm = body instanceof FormData
+  // 그 밖에 보낼 본문이 있으면 JSON으로
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   // 로그인 상태면 토큰 붙이기
   if (auth.token) headers['Authorization'] = `Bearer ${auth.token}`
 
   const response = await fetch(`/api${path}`, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined || isForm ? body : JSON.stringify(body),
   })
 
   // 토큰 만료(401) → 재발급 성공하면 한 번만 다시 시도 (무한 반복 방지: retry=false)

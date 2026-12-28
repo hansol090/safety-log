@@ -41,6 +41,7 @@ async function onLogout() {
       <!-- 메뉴 (지금 화면은 굵게) -->
       <RouterLink to="/">대시보드</RouterLink>
       <RouterLink to="/equipment">장비</RouterLink>
+      <RouterLink to="/actions">조치</RouterLink>
     </div>
     <div class="me">
       <!-- 안 읽은 알림이 있으면 숫자 표시 -->

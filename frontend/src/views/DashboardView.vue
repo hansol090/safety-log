@@ -116,7 +116,7 @@ watch(siteId, load)
         <tbody>
           <tr v-for="a in data.overdueActions" :key="a.id">
             <td><RouterLink :to="`/equipment/${a.equipmentId}`">{{ a.manageNo }}</RouterLink></td>
-            <td>{{ a.itemContent }}</td>
+            <td><RouterLink :to="`/actions/${a.id}`">{{ a.itemContent }}</RouterLink></td>
             <td>{{ a.assigneeCompanyName }}</td>
             <td>{{ actionStatusLabel[a.status] }}</td>
             <td class="error">{{ a.dueDate }} ({{ a.daysOverdue }}일 지남)</td>

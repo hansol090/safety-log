@@ -5,6 +5,8 @@ import DashboardView from '@/views/DashboardView.vue'
 import EquipmentListView from '@/views/EquipmentListView.vue'
 import EquipmentDetailView from '@/views/EquipmentDetailView.vue'
 import InspectionView from '@/views/InspectionView.vue'
+import ActionListView from '@/views/ActionListView.vue'
+import ActionDetailView from '@/views/ActionDetailView.vue'
 
 // 화면 주소 목록 (meta.public: 로그인 없이 볼 수 있는 화면)
 const routes = [
@@ -14,6 +16,9 @@ const routes = [
   { path: '/equipment', name: 'equipment', component: EquipmentListView },
   { path: '/equipment/:id', name: 'equipment-detail', component: EquipmentDetailView, props: true },
   { path: '/equipment/:id/inspect/:cycle', name: 'inspect', component: InspectionView, props: true },
+  // 조치 목록 → 조치 상세(착수·조치완료·확인·반려)
+  { path: '/actions', name: 'actions', component: ActionListView },
+  { path: '/actions/:id', name: 'action-detail', component: ActionDetailView, props: true },
 ]
 
 const router = createRouter({

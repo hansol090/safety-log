@@ -74,9 +74,11 @@ public class FileService {
 
         // 파일 먼저 저장 → 정보 기록 (기록이 실패하면 트랜잭션이 롤백되고, 남은 파일은 정리 작업이 지움)
         fileStorage.save(key, bytes);
-        storedFileRepository.save(new StoredFile(key, user, cut(file.getOriginalFilename()),
+        StoredFile stored = storedFileRepository.save(new StoredFile(key, user, cut(file.getOriginalFilename()),
                 type.getContentType(), bytes.length, LocalDateTime.now(clock)));
-        return new FileUploadResponse("/api/files/" + key, cut(file.getOriginalFilename()), bytes.length);
+        // ID도 돌려줘야 화면이 점검·조치에 사진을 붙일 수 있음 (처음에는 주소만 줘서 화면에서 붙일 방법이 없었음)
+        return new FileUploadResponse(stored.getId(), "/api/files/" + key, cut(file.getOriginalFilename()),
+                bytes.length);
     }
 
     // 이미지 내려주기 (주소를 아는 사람만 볼 수 있음, 형식이 틀리거나 없으면 404)

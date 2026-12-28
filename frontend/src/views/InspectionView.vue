@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { getInspectionForm, saveInspection } from '@/api/equipment'
+import { uploadPhoto } from '@/api/files'
 import { cycleLabel } from '@/utils/labels'
 
 // 주소의 :id, :cycle
@@ -8,7 +9,7 @@ const props = defineProps({ id: String, cycle: String })
 
 // 점검 화면 정보 (점검표 항목 포함)
 const form = ref(null)
-// 항목별 답: { seq: { ok: true/false/null, note: '' } }
+// 항목별 답: { seq: { ok: true/false/null, note: '', photo: 파일 또는 null } }
 const answers = ref({})
 // 전체 메모
 const memo = ref('')
@@ -22,7 +23,7 @@ onMounted(async () => {
     form.value = await getInspectionForm(props.id, props.cycle)
     // 항목마다 아직 안 고른 상태(null)로 시작
     for (const item of form.value.template.items) {
-      answers.value[item.seq] = { ok: null, note: '' }
+      answers.value[item.seq] = { ok: null, note: '', photo: null }
     }
   } catch (e) {
     error.value = e.message
@@ -44,12 +45,19 @@ async function onSave() {
   error.value = ''
   saving.value = true
   try {
-    const body = form.value.template.items.map((item) => ({
-      seq: item.seq,
-      ok: answers.value[item.seq].ok,
-      // 양호면 사유는 보내지 않음
-      note: answers.value[item.seq].ok ? null : answers.value[item.seq].note.trim(),
-    }))
+    const body = []
+    for (const item of form.value.template.items) {
+      const a = answers.value[item.seq]
+      // 불량 항목에 사진을 골랐으면 먼저 올리고 받은 ID를 붙임 (본인이 올린 사진만 붙일 수 있음)
+      const uploaded = !a.ok && a.photo ? await uploadPhoto(a.photo) : null
+      body.push({
+        seq: item.seq,
+        ok: a.ok,
+        // 양호면 사유는 보내지 않음
+        note: a.ok ? null : a.note.trim(),
+        photoFileId: uploaded?.id ?? null,
+      })
+    }
     result.value = await saveInspection(props.id, form.value.template.id, body, memo.value)
   } catch (e) {
     // 예: 이 기간에는 이미 점검을 마쳤어요. (다른 사람이 먼저 저장한 경우 409)
@@ -100,6 +108,9 @@ const failed = computed(() => result.value?.answers.filter((a) => !a.ok) ?? [])
       <!-- 불량을 고르면 사유 입력칸 -->
       <textarea v-if="answers[item.seq].ok === false" v-model="answers[item.seq].note" maxlength="200"
         placeholder="불량 사유 (필수)" rows="2"></textarea>
+      <!-- 불량 사진 (선택, 휴대폰이면 카메라가 바로 열림) -->
+      <input v-if="answers[item.seq].ok === false" type="file" accept="image/*" capture="environment"
+        @change="answers[item.seq].photo = $event.target.files[0] ?? null" />
     </div>
 
     <label class="memo">메모 (선택)
