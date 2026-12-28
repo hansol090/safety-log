@@ -69,6 +69,9 @@ app:
   # 미점검 알림 시각 (초 분 시 일 월 요일, 기본 매일 16시, "-"이면 끔)
   missed-inspection:
     cron: ${MISSED_INSPECTION_CRON:0 0 16 * * *}
+  # 개발용 샘플 계정 비밀번호 (dev 프로필에서 DB가 비어 있을 때만 사용)
+  dev-seed:
+    password: ${DEV_SEED_PASSWORD:dev1234!}
 
 # 이미지 저장 폴더 (도커에서는 볼륨에 연결된 /app/uploads)
 file:

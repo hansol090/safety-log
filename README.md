@@ -26,16 +26,34 @@
 
 ## 로컬 실행
 
-```bash
+```powershell
 # 1. PostgreSQL에 DB 만들기 (한 번만)
-#    psql 또는 pgAdmin에서: CREATE DATABASE safety_log;
+#    pgAdmin 또는 psql에서: CREATE DATABASE safety_log;
 
-# 2. 환경변수 (DB 계정, 32자 이상 JWT 비밀키)
-#    DB_USERNAME, DB_PASSWORD, JWT_SECRET
+# 2. 환경변수 (PowerShell 창마다 다시 입력, DB 계정과 32자 이상 JWT 비밀키)
+$env:DB_USERNAME="postgres"
+$env:DB_PASSWORD="내 DB 비밀번호"
+$env:JWT_SECRET="로컬에서만-쓰는-32자-이상-아무-문자열-0123456789"
 
-# 3. 실행 → 서버 시작 시 Flyway가 테이블을 만듦
-./gradlew bootRun
+# 3. 실행 → Flyway가 테이블을 만들고, DB가 비어 있으면 샘플 데이터를 넣음 (dev 프로필)
+.\gradlew bootRun
+
+# 4. 브라우저에서 API 눌러 보기
+#    http://localhost:8080/swagger-ui.html
 
 # 테스트
-./gradlew test
+.\gradlew test
 ```
+
+### 샘플 계정 (dev 프로필에서만 생성)
+
+비밀번호는 모두 `dev1234!` (환경변수 `DEV_SEED_PASSWORD`로 변경 가능, 운영 서버에는 만들어지지 않음)
+
+| 이메일 | 역할 | 회사 |
+|---|---|---|
+| admin@safetylog.dev | 관리자 | 가상 공장 (원청) |
+| inspector@safetylog.dev | 점검자 | 가상 공장 (원청) |
+| partner@safetylog.dev | 협력사 | 가상 장비임대 (지게차 FL-001~004) |
+| crane@safetylog.dev | 협력사 | 가상 고소장비 (고소작업대 AWP-001) |
+
+함께 들어가는 데이터: 사업장 1곳(구역 3곳), 지게차 4대(FL-004는 반입 대기), 고소작업대 1대, 점검표 5개, 어제 FL-002 브레이크 불량 → 조치 요청 1건
