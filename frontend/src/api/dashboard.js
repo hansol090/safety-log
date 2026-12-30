@@ -9,8 +9,3 @@ export function getDashboard(siteId) {
 export function getSites() {
   return api('/sites')
 }
-
-// 내 알림 (최근 50개 + 안 읽은 수)
-export function getNotifications() {
-  return api('/notifications')
-}

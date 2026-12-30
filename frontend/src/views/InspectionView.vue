@@ -1,11 +1,29 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { getInspectionForm, saveInspection } from '@/api/equipment'
+import { getZoneForm, saveZoneInspection } from '@/api/zones'
 import { uploadPhoto } from '@/api/files'
 import { cycleLabel } from '@/utils/labels'
 
-// 주소의 :id, :cycle
-const props = defineProps({ id: String, cycle: String })
+// 주소의 :id, :cycle과 대상 종류(kind: 'equipment' 또는 'zone', 라우터가 넣어 줌)
+const props = defineProps({ id: String, cycle: String, kind: { type: String, default: 'equipment' } })
+const isZone = props.kind === 'zone'
+
+// 장비·구역 응답 모양이 조금 달라서 화면이 쓰는 모양 하나로 맞춤
+async function loadForm() {
+  if (isZone) {
+    const f = await getZoneForm(props.id, props.cycle)
+    // 구역은 상태 규칙이 없어 언제나 점검 가능 (같은 기간 중복만 막음)
+    return { name: `${f.siteName} ${f.zoneName}`, periodKey: f.periodKey, alreadyInspected: f.done,
+      inspectable: true, template: f.template }
+  }
+  const f = await getInspectionForm(props.id, props.cycle)
+  return { ...f, name: f.manageNo }
+}
+// 저장도 대상에 맞는 API로
+const save = isZone ? saveZoneInspection : saveInspection
+// 돌아갈 화면
+const backTo = isZone ? '/zones' : `/equipment/${props.id}`
 
 // 점검 화면 정보 (점검표 항목 포함)
 const form = ref(null)
@@ -20,7 +38,7 @@ const saving = ref(false)
 
 onMounted(async () => {
   try {
-    form.value = await getInspectionForm(props.id, props.cycle)
+    form.value = await loadForm()
     // 항목마다 아직 안 고른 상태(null)로 시작
     for (const item of form.value.template.items) {
       answers.value[item.seq] = { ok: null, note: '', photo: null }
@@ -58,7 +76,7 @@ async function onSave() {
         photoFileId: uploaded?.id ?? null,
       })
     }
-    result.value = await saveInspection(props.id, form.value.template.id, body, memo.value)
+    result.value = await save(props.id, form.value.template.id, body, memo.value)
   } catch (e) {
     // 예: 이 기간에는 이미 점검을 마쳤어요. (다른 사람이 먼저 저장한 경우 409)
     error.value = e.message
@@ -72,24 +90,26 @@ const failed = computed(() => result.value?.answers.filter((a) => !a.ok) ?? [])
 </script>
 
 <template>
-  <RouterLink :to="`/equipment/${id}`" class="back">← 장비로 돌아가기</RouterLink>
+  <RouterLink :to="backTo" class="back">← 돌아가기</RouterLink>
 
   <!-- 저장 끝: 결과 -->
   <div v-if="result" class="card done">
     <h2>{{ result.result === 'PASS' ? '모두 양호' : `불량 ${failed.length}건` }}</h2>
-    <p>{{ result.manageNo }} {{ cycleLabel[result.cycle] }} 점검을 저장했어요 ({{ result.periodKey }}).</p>
+    <p>{{ result.manageNo || result.zoneName }} {{ cycleLabel[result.cycle] }} 점검을 저장했어요 ({{ result.periodKey }}).</p>
     <template v-if="failed.length">
       <ul>
         <li v-for="a in failed" :key="a.seq">{{ a.content }}: {{ a.note }}</li>
       </ul>
-      <p class="error">장비는 사용 중지로 바뀌었고, 불량 항목마다 반입 회사에 조치 요청이 들어갔어요.</p>
+      <!-- 장비는 조치 요청이 자동으로 만들어지고, 구역은 기록만 남음 -->
+      <p v-if="isZone" class="error">구역 불량은 기록으로 남았어요. 원청에서 직접 정리해 주세요.</p>
+      <p v-else class="error">장비는 사용 중지로 바뀌었고, 불량 항목마다 반입 회사에 조치 요청이 들어갔어요.</p>
     </template>
-    <RouterLink :to="`/equipment/${id}`" class="btn primary">확인</RouterLink>
+    <RouterLink :to="backTo" class="btn primary">확인</RouterLink>
   </div>
 
   <template v-else-if="form">
     <div class="title">
-      <h2>{{ form.manageNo }} · {{ cycleLabel[cycle] }} 점검</h2>
+      <h2>{{ form.name }} · {{ cycleLabel[cycle] }} 점검</h2>
       <span class="muted">{{ form.template.name }} · {{ form.periodKey }}</span>
     </div>
     <!-- 저장할 수 없는 경우 미리 안내 (서버도 같은 이유로 409를 줌) -->

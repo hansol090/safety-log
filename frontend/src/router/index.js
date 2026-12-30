@@ -7,6 +7,8 @@ import EquipmentDetailView from '@/views/EquipmentDetailView.vue'
 import InspectionView from '@/views/InspectionView.vue'
 import ActionListView from '@/views/ActionListView.vue'
 import ActionDetailView from '@/views/ActionDetailView.vue'
+import ZoneListView from '@/views/ZoneListView.vue'
+import NotificationView from '@/views/NotificationView.vue'
 
 // 화면 주소 목록 (meta.public: 로그인 없이 볼 수 있는 화면)
 const routes = [
@@ -15,10 +17,17 @@ const routes = [
   // 장비 목록 → 장비 상세(주기별 점검 상태·이력) → 점검 화면
   { path: '/equipment', name: 'equipment', component: EquipmentListView },
   { path: '/equipment/:id', name: 'equipment-detail', component: EquipmentDetailView, props: true },
-  { path: '/equipment/:id/inspect/:cycle', name: 'inspect', component: InspectionView, props: true },
+  // 점검 화면 하나를 장비·구역이 같이 씀 (kind로 구분)
+  { path: '/equipment/:id/inspect/:cycle', name: 'inspect', component: InspectionView,
+    props: (route) => ({ ...route.params, kind: 'equipment' }) },
   // 조치 목록 → 조치 상세(착수·조치완료·확인·반려)
   { path: '/actions', name: 'actions', component: ActionListView },
   { path: '/actions/:id', name: 'action-detail', component: ActionDetailView, props: true },
+  // 구역 목록·구역 점검 (meta.roles: 이 역할만 들어올 수 있음)
+  { path: '/zones', name: 'zones', component: ZoneListView, meta: { roles: ['ADMIN', 'INSPECTOR'] } },
+  { path: '/zones/:id/inspect/:cycle', name: 'zone-inspect', component: InspectionView,
+    props: (route) => ({ ...route.params, kind: 'zone' }), meta: { roles: ['ADMIN', 'INSPECTOR'] } },
+  { path: '/notifications', name: 'notifications', component: NotificationView },
 ]
 
 const router = createRouter({
@@ -34,6 +43,10 @@ router.beforeEach(async (to) => {
   // 로그인이 필요한 화면인데 로그인 안 했으면 로그인 화면으로 (다녀올 주소를 기억)
   if (!to.meta.public && !auth.user) {
     return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  // 역할이 정해진 화면인데 내 역할이 아니면 대시보드로 (서버도 403으로 막음)
+  if (to.meta.roles && !auth.is(...to.meta.roles)) {
+    return { name: 'dashboard' }
   }
   // 이미 로그인했는데 로그인 화면으로 가면 대시보드로
   if (to.name === 'login' && auth.user) {
