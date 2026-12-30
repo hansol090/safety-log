@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { getDashboard, getSites } from '@/api/dashboard'
 import { auth } from '@/stores/auth'
 import { cycleLabel, equipmentStatusLabel, actionStatusLabel } from '@/utils/labels'
@@ -25,6 +25,20 @@ async function load() {
     loading.value = false
   }
 }
+
+// 맨 위 숫자 타일 (참고 디자인의 요약 카드 줄)
+const tiles = computed(() => {
+  if (!data.value) return []
+  const daily = data.value.inspections.find((c) => c.cycle === 'DAILY')
+  const open = Object.values(data.value.openActions).reduce((a, b) => a + b, 0)
+  return [
+    { label: '오늘 일일 점검', value: daily ? `${daily.doneCount}/${daily.targetCount}` : '-', sub: '대 완료', tone: daily && daily.doneCount < daily.targetCount ? 'warn' : 'ok' },
+    { label: '사용 중지 장비', value: data.value.equipmentStatus.SUSPENDED ?? 0, sub: '대', tone: data.value.equipmentStatus.SUSPENDED ? 'danger' : 'ok' },
+    { label: '끝나지 않은 조치', value: open, sub: '건', tone: open ? 'warn' : 'ok' },
+    { label: '기한 지난 조치', value: data.value.overdueActions.length, sub: '건', tone: data.value.overdueActions.length ? 'danger' : 'ok' },
+    { label: '오늘 TBM', value: data.value.tbm.count, sub: `건 · ${data.value.tbm.attendeeCount}명`, tone: 'plain' },
+  ]
+})
 
 // 진행률 퍼센트 (대상이 0이면 100%로 보여 줌: 할 점검이 없음)
 function percent(c) {
@@ -67,6 +81,14 @@ watch(siteId, load)
   <p v-else-if="!data" class="muted">불러오는 중…</p>
 
   <template v-else>
+    <!-- 0) 요약 숫자 -->
+    <section class="tiles">
+      <div v-for="t in tiles" :key="t.label" class="card tile" :class="t.tone">
+        <span class="muted">{{ t.label }}</span>
+        <div><strong>{{ t.value }}</strong> <small class="muted">{{ t.sub }}</small></div>
+      </div>
+    </section>
+
     <!-- 1) 주기별 점검 진행률 -->
     <section class="grid3">
       <div v-for="c in data.inspections" :key="c.cycle" class="card">
@@ -81,7 +103,7 @@ watch(siteId, load)
           <li v-for="m in c.missing" :key="m.equipmentId">
             <!-- 누르면 바로 그 장비의 점검 화면 -->
             <RouterLink :to="`/equipment/${m.equipmentId}/inspect/${c.cycle}`">{{ m.manageNo }}</RouterLink>
-            <span class="muted">{{ m.typeName }} · {{ m.ownerCompanyName }}</span>
+            <span class="muted sub">{{ m.typeName }} · {{ m.ownerCompanyName }}</span>
           </li>
         </ul>
         <p v-else class="muted">남은 점검 없음</p>
@@ -149,11 +171,19 @@ watch(siteId, load)
 </template>
 
 <style scoped>
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.tile { display: grid; gap: 6px; padding: 14px 16px; border-top: 3px solid var(--line); }
+.tile span { font-size: 13px; }
+.tile strong { font-size: 26px; letter-spacing: -0.02em; }
+.tile.ok { border-top-color: var(--ok); }
+.tile.warn { border-top-color: var(--warn); }
+.tile.danger { border-top-color: var(--danger); }
+.tile.danger strong { color: var(--danger); }
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 h2 { margin: 0; }
 .head p { margin: 4px 0 0; }
 .tools { display: flex; gap: 8px; }
-.tools select, .tools button { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.tools select, .tools button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 section { margin-bottom: 14px; }
 .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
@@ -161,11 +191,12 @@ section { margin-bottom: 14px; }
 .big { font-size: 26px; font-weight: 700; margin: 8px 0; }
 .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
 .bar div { height: 100%; background: var(--warn); }
-.bar div.full { background: var(--primary); }
+.bar div.full { background: var(--ok); }
 .missing { margin: 10px 0 0; padding-left: 18px; font-size: 14px; }
+.missing .sub { margin-left: 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.chip { padding: 4px 10px; border-radius: 999px; background: var(--bg); font-size: 14px; }
-.chip.AVAILABLE { background: #e6f4ea; color: var(--primary); }
+.chip { padding: 4px 12px; border-radius: 999px; background: #f4f0eb; font-size: 13px; }
+.chip.AVAILABLE { background: #e7f3ec; color: var(--ok); }
 .chip.SUSPENDED { background: #fde8e8; color: var(--danger); }
 .chip.PENDING_ENTRY { background: #fef3c7; color: var(--warn); }
 ul { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }

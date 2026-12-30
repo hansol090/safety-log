@@ -145,12 +145,12 @@ function time(t) {
 .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 h2 { margin: 0; }
 h3 { margin: 20px 0 8px; }
-.box { background: var(--bg); padding: 8px 10px; border-radius: 6px; }
-img { max-width: 100%; max-height: 260px; border-radius: 6px; object-fit: contain; }
+.box { background: var(--bg); padding: 8px 10px; border-radius: 10px; }
+img { max-width: 100%; max-height: 260px; border-radius: 10px; object-fit: contain; }
 .todo { display: grid; gap: 10px; margin-top: 12px; }
 .todo p { margin: 0; }
 label { display: grid; gap: 4px; font-size: 14px; }
-textarea { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+textarea { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
 .buttons { display: flex; gap: 8px; }
 .btn.danger { border-color: var(--danger); color: var(--danger); }
 .timeline { padding-left: 18px; font-size: 14px; display: grid; gap: 8px; }

@@ -54,7 +54,7 @@ onMounted(load)
 h2 { margin: 0; }
 .head .btn { text-decoration: none; }
 .range { display: flex; gap: 6px; align-items: center; margin: 12px 0; flex-wrap: wrap; }
-.range input { padding: 6px; border: 1px solid var(--line); border-radius: 6px; }
+.range input { padding: 6px; border: 1px solid var(--line); border-radius: 10px; }
 .list { display: grid; gap: 10px; }
 .item { display: grid; gap: 4px; color: inherit; text-decoration: none; }
 .item:hover { border-color: var(--primary); }

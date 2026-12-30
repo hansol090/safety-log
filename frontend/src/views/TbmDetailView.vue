@@ -73,10 +73,10 @@ async function onAdd() {
 .info { display: grid; gap: 6px; margin-top: 8px; }
 h2 { margin: 0; }
 h3 { margin: 20px 0 8px; }
-.box { background: var(--bg); padding: 8px 10px; border-radius: 6px; }
+.box { background: var(--bg); padding: 8px 10px; border-radius: 10px; }
 .pre { white-space: pre-line; }
-img { max-width: 100%; max-height: 260px; border-radius: 6px; object-fit: contain; }
+img { max-width: 100%; max-height: 260px; border-radius: 10px; object-fit: contain; }
 .late { display: grid; gap: 8px; margin-top: 12px; }
 .attendee { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
-.attendee input { padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+.attendee input { padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
 </style>

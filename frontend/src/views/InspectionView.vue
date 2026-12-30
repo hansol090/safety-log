@@ -160,10 +160,10 @@ const failed = computed(() => result.value?.answers.filter((a) => !a.ok) ?? [])
 .q { font-size: 16px; }
 .seq { display: inline-block; width: 24px; color: var(--muted); }
 .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.choice button { padding: 14px; border: 2px solid var(--line); border-radius: 8px; background: #fff; font-size: 16px; }
-.choice .ok.on { border-color: var(--primary); background: #e6f4ea; color: var(--primary); font-weight: 700; }
+.choice button { padding: 14px; border: 2px solid var(--line); border-radius: 12px; background: #fff; font-size: 16px; }
+.choice .ok.on { border-color: var(--ok); background: #e7f3ec; color: var(--ok); font-weight: 700; }
 .choice .ng.on { border-color: var(--danger); background: #fde8e8; color: var(--danger); font-weight: 700; }
-textarea { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+textarea { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
 .memo { display: grid; gap: 4px; margin: 6px 0 90px; font-size: 14px; }
 .savebar {
   position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center;

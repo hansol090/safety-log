@@ -64,7 +64,7 @@ watch(status, load)
 .head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; gap: 12px; }
 h2 { margin: 0; }
 .head p { margin: 4px 0 0; }
-select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .list { display: grid; gap: 10px; }
 .item { display: grid; gap: 6px; color: inherit; text-decoration: none; }
 .item:hover { border-color: var(--primary); }
