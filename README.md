@@ -68,3 +68,15 @@ npm run dev   # http://localhost:5173
 | crane@safetylog.dev | 협력사 | 가상 고소장비 (고소작업대 AWP-001) |
 
 함께 들어가는 데이터: 사업장 1곳(구역 3곳), 지게차 4대(FL-004는 반입 대기), 고소작업대 1대, 점검표 5개, 어제 FL-002 브레이크 불량 → 조치 요청 1건
+
+## 배포 (AWS EC2, LexiVault와 같은 서버)
+
+| 구성 | 내용 |
+|---|---|
+| 컨테이너 | `db`(PostgreSQL 16) · `backend`(Spring Boot) · `frontend`(Vue 빌드 + Nginx), `docker-compose.yml` 하나로 실행 |
+| 주소 | `http://서버IP:8081` (80은 LexiVault가 사용) |
+| 메모리 | 한 서버에 두 서비스가 돌아서 컨테이너마다 상한을 둠 (DB 256MB, 백엔드 512MB, Nginx 64MB) |
+| CI/CD | GitHub Actions: 테스트·빌드 통과 → EC2의 안전일지 전용 러너(`safetylog-prod`)가 `docker compose up -d --build` → 헬스체크 |
+| 비밀값 | 서버의 `.env`에만 (`.env.example` 참고, Git에 올리지 않음) |
+| 데모 | `DEMO_SEED_ENABLED=true`면 DB가 비어 있을 때 샘플 계정·데이터를 넣음 |
+

@@ -5,13 +5,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-// dev 프로필(내 컴퓨터)에서만 서버가 뜬 직후 한 번 실행: DB에 사용자가 하나도 없을 때만 샘플 데이터를 넣음
-// prod(운영 서버)에서는 이 클래스가 아예 빈으로 만들어지지 않음
+// app.dev-seed.enabled=true일 때만 서버가 뜬 직후 한 번 실행: DB에 사용자가 하나도 없을 때만 샘플 데이터를 넣음
+// 내 컴퓨터(dev)는 기본으로 켜져 있고, 운영(prod)은 기본으로 꺼져 있음 → 포트폴리오 데모 서버에서만 환경변수로 켬
+// 꺼져 있으면 이 클래스가 아예 빈으로 만들어지지 않음
 @Component
-@Profile("dev")
+@ConditionalOnProperty(name = "app.dev-seed.enabled", havingValue = "true")
 public class DevDataRunner implements ApplicationRunner {
 
     // 실행 결과 로그

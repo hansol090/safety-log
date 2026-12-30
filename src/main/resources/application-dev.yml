@@ -11,3 +11,8 @@ logging:
   level:
     # 실행되는 SQL을 로그로 출력 (프로필별로 켜고 끌 수 있게 로거 사용)
     org.hibernate.SQL: debug
+
+# 내 컴퓨터에서는 DB가 비어 있으면 샘플 데이터를 자동으로 넣음 (DevDataRunner)
+app:
+  dev-seed:
+    enabled: true
