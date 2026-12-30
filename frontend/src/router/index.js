@@ -9,6 +9,12 @@ import ActionListView from '@/views/ActionListView.vue'
 import ActionDetailView from '@/views/ActionDetailView.vue'
 import ZoneListView from '@/views/ZoneListView.vue'
 import NotificationView from '@/views/NotificationView.vue'
+import TbmListView from '@/views/TbmListView.vue'
+import TbmFormView from '@/views/TbmFormView.vue'
+import TbmDetailView from '@/views/TbmDetailView.vue'
+import RiskListView from '@/views/RiskListView.vue'
+import RiskFormView from '@/views/RiskFormView.vue'
+import RiskDetailView from '@/views/RiskDetailView.vue'
 
 // 화면 주소 목록 (meta.public: 로그인 없이 볼 수 있는 화면)
 const routes = [
@@ -28,6 +34,14 @@ const routes = [
   { path: '/zones/:id/inspect/:cycle', name: 'zone-inspect', component: InspectionView,
     props: (route) => ({ ...route.params, kind: 'zone' }), meta: { roles: ['ADMIN', 'INSPECTOR'] } },
   { path: '/notifications', name: 'notifications', component: NotificationView },
+  // TBM: 목록 → 작성 / 상세(늦게 온 참석자 추가)  ('/tbm/new'를 '/tbm/:id'보다 먼저)
+  { path: '/tbm', name: 'tbm', component: TbmListView },
+  { path: '/tbm/new', name: 'tbm-new', component: TbmFormView },
+  { path: '/tbm/:id', name: 'tbm-detail', component: TbmDetailView, props: true },
+  // 위험성평가: 목록·상세는 모두, 작성은 원청만
+  { path: '/risks', name: 'risks', component: RiskListView },
+  { path: '/risks/new', name: 'risk-new', component: RiskFormView, meta: { roles: ['ADMIN', 'INSPECTOR'] } },
+  { path: '/risks/:id', name: 'risk-detail', component: RiskDetailView, props: true },
 ]
 
 const router = createRouter({

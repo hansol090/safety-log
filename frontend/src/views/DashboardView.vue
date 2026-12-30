@@ -131,7 +131,7 @@ watch(siteId, load)
       <div class="card">
         <strong>오늘 TBM {{ data.tbm.count }}건 · 참석 {{ data.tbm.attendeeCount }}명</strong>
         <ul v-if="data.tbm.logs.length">
-          <li v-for="t in data.tbm.logs" :key="t.id">{{ t.companyName }} · {{ t.workContent }}</li>
+          <li v-for="t in data.tbm.logs" :key="t.id"><RouterLink :to="`/tbm/${t.id}`">{{ t.companyName }} · {{ t.workContent }}</RouterLink></li>
         </ul>
         <p v-else class="muted">아직 TBM 기록 없음</p>
       </div>
@@ -139,7 +139,7 @@ watch(siteId, load)
         <strong>위험성 높음 이상 평가</strong>
         <ul v-if="data.highRisks.length">
           <li v-for="r in data.highRisks" :key="r.assessmentId">
-            {{ r.title }} <span class="muted">{{ r.assessedOn }} · 높음 이상 {{ r.highCount }}개</span>
+            <RouterLink :to="`/risks/${r.assessmentId}`">{{ r.title }}</RouterLink> <span class="muted">{{ r.assessedOn }} · 높음 이상 {{ r.highCount }}개</span>
           </li>
         </ul>
         <p v-else class="muted">없음</p>

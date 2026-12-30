@@ -24,7 +24,7 @@ button { font: inherit; cursor: pointer; }
 .nav { display: flex; align-items: center; gap: 16px; }
 .nav a { color: #fff; text-decoration: none; opacity: .85; }
 /* 지금 보고 있는 메뉴 (대시보드는 정확히 '/'일 때만) */
-.nav a.router-link-exact-active, .nav a[href='/equipment'].router-link-active, .nav a[href='/actions'].router-link-active, .nav a[href='/zones'].router-link-active { opacity: 1; font-weight: 700; text-decoration: underline; }
+.nav a.router-link-exact-active, .nav a[href='/equipment'].router-link-active, .nav a[href='/actions'].router-link-active, .nav a[href='/zones'].router-link-active, .nav a[href='/tbm'].router-link-active, .nav a[href='/risks'].router-link-active { opacity: 1; font-weight: 700; text-decoration: underline; }
 /* 상태 뱃지 (장비 상태 이름 그대로 클래스로 씀) */
 .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 13px; background: var(--bg); }
 .badge.AVAILABLE, .badge.PASS { background: #e6f4ea; color: var(--primary); }
@@ -53,3 +53,12 @@ th { color: var(--muted); font-weight: 600; }
 .badge.DONE { background: #ede4ff; color: #6b46c1; }
 .badge.VERIFIED { background: #e6f4ea; color: var(--primary); }
 .badge.overdue { background: #fde8e8; color: var(--danger); }
+/* 위험성 등급 */
+.badge.LOW { background: #e6f4ea; color: var(--primary); }
+.badge.MEDIUM { background: #fef3c7; color: var(--warn); }
+.badge.HIGH { background: #fde8e8; color: var(--danger); }
+.badge.VERY_HIGH { background: var(--danger); color: #fff; }
+/* 입력 폼 공통 */
+.form { display: grid; gap: 12px; }
+.form label { display: grid; gap: 4px; font-size: 14px; }
+.form input, .form select, .form textarea { padding: 9px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; }

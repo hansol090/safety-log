@@ -33,6 +33,8 @@ async function onLogout() {
       <RouterLink to="/actions">조치</RouterLink>
       <!-- 구역 점검은 원청만 -->
       <RouterLink v-if="auth.is('ADMIN', 'INSPECTOR')" to="/zones">구역</RouterLink>
+      <RouterLink to="/tbm">TBM</RouterLink>
+      <RouterLink to="/risks">위험성평가</RouterLink>
     </div>
     <div class="me">
       <!-- 안 읽은 알림이 있으면 숫자 표시 -->

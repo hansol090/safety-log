@@ -20,3 +20,25 @@ export const actionStatusLabel = {
   DONE: '조치완료',
   VERIFIED: '확인완료',
 }
+
+// 위험성 등급
+export const riskLevelLabel = { LOW: '낮음', MEDIUM: '보통', HIGH: '높음', VERY_HIGH: '매우 높음' }
+
+// 점수(빈도×강도) → 등급 (서버 RiskLevel.of와 같은 기준: 15↑ 매우 높음, 8↑ 높음, 4↑ 보통)
+export function riskLevelOf(score) {
+  if (score >= 15) return 'VERY_HIGH'
+  if (score >= 8) return 'HIGH'
+  if (score >= 4) return 'MEDIUM'
+  return 'LOW'
+}
+
+// 날짜·시각 보기 좋게 (2026-12-30T09:05:00 → 2026-12-30 09:05)
+export function formatTime(t) {
+  return t ? t.replace('T', ' ').slice(0, 16) : ''
+}
+
+// 오늘 날짜 (yyyy-mm-dd, 브라우저 시간 기준)
+export function todayString() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
