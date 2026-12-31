@@ -13,8 +13,8 @@ const rememberMe = ref(true)
 // 진행 중 표시와 에러 문구
 const loading = ref(false)
 const error = ref('')
-// 개발 서버(npm run dev)에서만 샘플 계정 안내를 보여 줌
-const isDev = import.meta.env.DEV
+// 샘플 계정 안내: 개발 서버(npm run dev)와 데모 서버(빌드할 때 VITE_DEMO=true)에서만 보여 줌
+const isDev = import.meta.env.DEV || import.meta.env.VITE_DEMO === 'true'
 
 // 로그인 → 원래 가려던 화면(없으면 대시보드)으로
 async function onSubmit() {
@@ -53,9 +53,9 @@ function fill(sampleEmail) {
       <p v-if="error" class="error">{{ error }}</p>
       <button class="primary" :disabled="loading">{{ loading ? '로그인 중…' : '로그인' }}</button>
 
-      <!-- 개발용 샘플 계정 (README와 같은 계정) -->
+      <!-- 체험용 샘플 계정 (README와 같은 계정, 데이터는 가상) -->
       <div v-if="isDev" class="samples">
-        <span class="muted">샘플 계정</span>
+        <span class="muted">체험용 계정 (가상 데이터)</span>
         <button type="button" @click="fill('admin@safetylog.dev')">관리자</button>
         <button type="button" @click="fill('inspector@safetylog.dev')">점검자</button>
         <button type="button" @click="fill('partner@safetylog.dev')">협력사</button>

@@ -61,7 +61,11 @@ services:
 
   # ===== 화면 + Nginx =====
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        # 샘플 데이터를 넣는 데모 서버면 로그인 화면에 체험용 계정 버튼도 보여 줌
+        VITE_DEMO: ${DEMO_SEED_ENABLED:-false}
     ports:
       # LexiVault가 80을 쓰고 있어서 8081 (http://서버IP:8081)
       - "${FRONTEND_PORT:-8081}:80"

@@ -9,6 +9,9 @@ COPY package.json package-lock.json ./
 RUN npm ci
 # 소스 복사 후 배포용 빌드 → /app/dist (API 주소는 코드에 '/api'로 고정되어 있어 따로 넘길 값 없음)
 COPY . .
+# 데모 서버면 로그인 화면에 체험용 계정 버튼을 보여 줌 (빌드할 때 코드에 들어감, docker-compose.yml에서 넘김)
+ARG VITE_DEMO=false
+ENV VITE_DEMO=${VITE_DEMO}
 RUN npm run build
 
 # ===== 2단계: 실행 (Nginx) =====
