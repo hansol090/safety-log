@@ -5,6 +5,7 @@ import { auth } from '@/stores/auth'
 import { notice } from '@/stores/notice'
 import { logout } from '@/api/auth'
 import { roleLabel } from '@/utils/labels'
+import LogoMark from '@/components/LogoMark.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -70,7 +71,7 @@ async function onLogout() {
   <div v-else class="shell">
     <!-- 왼쪽 사이드 메뉴 -->
     <aside class="side" :class="{ open: menuOpen }">
-      <RouterLink to="/" class="brand"><span class="logo">安</span>안전일지</RouterLink>
+      <RouterLink to="/" class="brand"><LogoMark :size="28" />안전일지</RouterLink>
       <RouterLink v-for="m in menus" :key="m.to" :to="m.to" class="menu" :class="{ on: isOn(m.to) }">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path :d="ICONS[m.icon]" />

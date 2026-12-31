@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { login } from '@/api/auth'
+import LogoMark from '@/components/LogoMark.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -41,7 +42,7 @@ function fill(sampleEmail) {
 <template>
   <div class="wrap">
     <form class="card box" @submit.prevent="onSubmit">
-      <div class="brand-big"><span class="logo">安</span><h1>안전일지</h1></div>
+      <div class="brand-big"><LogoMark :size="36" /><h1>안전일지</h1></div>
       <p class="muted">사업장 장비 점검·조치·TBM 기록</p>
       <label>이메일
         <input v-model.trim="email" type="email" autocomplete="username" required />
@@ -69,7 +70,6 @@ function fill(sampleEmail) {
 .box { width: 100%; max-width: 380px; display: grid; gap: 14px; padding: 28px; }
 h1 { margin: 0; font-size: 24px; }
 .brand-big { display: flex; align-items: center; gap: 10px; }
-.brand-big .logo { width: 36px; height: 36px; border-radius: 10px; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 800; }
 label { display: grid; gap: 4px; font-size: 14px; }
 input[type='email'], input[type='password'] { padding: 11px; border: 1px solid var(--line); border-radius: 10px; font-size: 16px; }
 .check { display: flex; align-items: center; gap: 6px; }
