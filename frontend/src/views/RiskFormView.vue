@@ -3,10 +3,17 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getSites } from '@/api/dashboard'
 import { getZones } from '@/api/zones'
-import { createRisk } from '@/api/risk'
+import { createRisk, getRisk, resubmitRisk } from '@/api/risk'
 import { riskLevelLabel, riskLevelOf } from '@/utils/labels'
+import { auth } from '@/stores/auth'
 
+// 주소에 :id가 있으면 고쳐서 다시 제출, 없으면 새로 작성
+const props = defineProps({ id: String })
 const router = useRouter()
+// 반려 의견 (고치기 화면에서 보여 줌)
+const rejectComment = ref('')
+// 고치기 화면에서 사업장을 채울 때 구역 선택이 지워지지 않도록 잠깐 기억해 둠
+let keepZoneId = null
 const sites = ref([])
 const zones = ref([])
 // 입력값
@@ -22,11 +29,25 @@ const saving = ref(false)
 
 onMounted(async () => {
   sites.value = await getSites()
-  if (sites.value.length === 1) siteId.value = sites.value[0].id
+  if (props.id) {
+    // 기존 평가 내용으로 채우기 (대책이 없던 항목은 빈 칸으로)
+    const r = await getRisk(props.id)
+    keepZoneId = r.zoneId ?? ''
+    siteId.value = r.siteId
+    title.value = r.title
+    rejectComment.value = r.status === 'REJECTED' ? r.reviewComment : ''
+    items.value = r.items.map((i) => ({ task: i.task, hazard: i.hazard, frequency: i.frequency,
+      severity: i.severity, measure: i.measure ?? '', residualFrequency: i.residualFrequency,
+      residualSeverity: i.residualSeverity }))
+  } else if (sites.value.length === 1) {
+    siteId.value = sites.value[0].id
+  }
 })
 watch(siteId, async (id) => {
-  zoneId.value = ''
   zones.value = id ? await getZones(id) : []
+  // 사업장을 바꾸면 구역은 다시 고르게 (처음 채울 때만 기존 구역 유지)
+  zoneId.value = keepZoneId ?? ''
+  keepZoneId = null
 })
 
 // 항목 하나의 점수·등급과 규칙 위반 (서버와 같은 규칙을 화면에서 먼저 알려 줌)
@@ -51,7 +72,7 @@ async function onSave() {
   error.value = ''
   saving.value = true
   try {
-    const saved = await createRisk({
+    const body = {
       siteId: siteId.value,
       zoneId: zoneId.value || null,
       title: title.value,
@@ -62,7 +83,8 @@ async function onSave() {
         residualFrequency: i.measure.trim() ? i.residualFrequency : null,
         residualSeverity: i.measure.trim() ? i.residualSeverity : null,
       })),
-    })
+    }
+    const saved = props.id ? await resubmitRisk(props.id, body) : await createRisk(body)
     router.push(`/risks/${saved.id}`)
   } catch (e) {
     error.value = e.message
@@ -73,8 +95,10 @@ async function onSave() {
 </script>
 
 <template>
-  <RouterLink to="/risks" class="back">← 위험성평가 목록</RouterLink>
-  <h2>위험성평가 작성</h2>
+  <RouterLink :to="id ? `/risks/${id}` : '/risks'" class="back">← 돌아가기</RouterLink>
+  <h2>{{ id ? '고쳐서 다시 제출' : '위험성평가 작성' }}</h2>
+  <p v-if="auth.is('CONTRACTOR')" class="muted small">제출하면 원청이 확인한 뒤 승인해요. 승인되면 다른 회사에도 공유돼요.</p>
+  <p v-if="rejectComment" class="card reject">반려 의견: {{ rejectComment }}</p>
   <form class="form" @submit.prevent="onSave">
     <div class="card form">
       <label>제목 <input v-model="title" maxlength="100" required placeholder="예: 원자재 하역 작업 위험성평가" /></label>
@@ -133,7 +157,7 @@ async function onSave() {
 
     <button type="button" class="btn" @click="items.push(emptyItem())">+ 항목 추가</button>
     <p v-if="error" class="error">{{ error }}</p>
-    <button class="btn primary" :disabled="saving || hasProblem">{{ saving ? '저장 중…' : '저장' }}</button>
+    <button class="btn primary" :disabled="saving || hasProblem">{{ saving ? '저장 중…' : auth.is('CONTRACTOR') ? '제출' : '저장' }}</button>
   </form>
 </template>
 
@@ -143,4 +167,5 @@ h2 { margin: 8px 0 12px; }
 .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: end; }
 .score { display: grid; gap: 4px; padding-bottom: 8px; }
 .small { font-size: 13px; }
+.reject { background: #fbe9ea; color: var(--danger); border-color: #f3cfd2; margin-bottom: 12px; }
 </style>

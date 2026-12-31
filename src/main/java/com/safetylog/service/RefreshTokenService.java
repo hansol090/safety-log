@@ -114,7 +114,7 @@ public class RefreshTokenService {
 
         // 로그인 응답과 같은 모양으로 반환 (프론트가 사용자 정보도 갱신할 수 있게)
         LoginResponse response = new LoginResponse(user.getId(), user.getName(), user.getEmail(),
-                user.getRole(), user.getCompany().getName(), accessToken);
+                user.getRole(), user.getCompany().getId(), user.getCompany().getName(), accessToken);
         return new RotationResult(response, newRefreshToken, stored.isRememberMe());
     }
 

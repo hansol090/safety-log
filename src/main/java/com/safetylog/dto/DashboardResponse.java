@@ -22,9 +22,14 @@ public record DashboardResponse(
         List<OverdueAction> overdueActions,
         // 오늘 TBM
         TbmSummary tbm,
-        // 높음 이상 항목이 있는 최근 위험성평가 (최대 5건)
-        List<RiskHighlight> highRisks
+        // 높음 이상 항목이 있는 최근 위험성평가 (승인된 것만, 최대 5건)
+        List<RiskHighlight> highRisks,
+        // 위험성평가 승인 대기·반려 수
+        RiskReview riskReview
 ) {
+    // 위험성평가 검토 현황 (원청: 전체, 협력사: 자기 회사 것)
+    public record RiskReview(long submitted, long rejected) {
+    }
     // 기한 지난 조치 한 건
     public record OverdueAction(Long id, Long equipmentId, String manageNo, String itemContent,
                                 String assigneeCompanyName, ActionStatus status, LocalDate dueDate,

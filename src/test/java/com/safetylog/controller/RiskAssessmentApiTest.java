@@ -21,6 +21,7 @@ import org.springframework.web.context.WebApplicationContext;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -46,6 +47,7 @@ class RiskAssessmentApiTest {
     // 역할별 토큰
     private String inspectorToken;
     private String partnerToken;
+    private String otherPartnerToken;
     // 사업장
     private Long siteId;
 
@@ -58,6 +60,9 @@ class RiskAssessmentApiTest {
                 userRepository.save(new User("점검자", "inspector@test.com", "x", Role.INSPECTOR, prime)));
         partnerToken = jwtService.generateToken(
                 userRepository.save(new User("작업반장", "partner@test.com", "x", Role.CONTRACTOR, partner)));
+        Company other = companyRepository.save(new Company("다른 협력사", CompanyType.CONTRACTOR));
+        otherPartnerToken = jwtService.generateToken(
+                userRepository.save(new User("다른 반장", "other@test.com", "x", Role.CONTRACTOR, other)));
         siteId = siteRepository.save(new Site(prime, "인천 1공장", null)).getId();
     }
 
@@ -99,10 +104,97 @@ class RiskAssessmentApiTest {
                 .andExpect(jsonPath("$[0].assessorName").value("점검자"));
     }
 
+    // 토큰을 붙여 GET
+    private ResultActions getWith(String url, String token) throws Exception {
+        return mockMvc.perform(get(url).header("Authorization", "Bearer " + token));
+    }
+
+    // 토큰을 붙여 JSON POST (주소 지정)
+    private ResultActions postTo(String url, String token, String json) throws Exception {
+        return mockMvc.perform(post(url).header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    // 협력사가 평가를 제출하고 ID를 돌려줌
+    private long submitByPartner() throws Exception {
+        Number id = com.jayway.jsonpath.JsonPath.read(postJson(partnerToken, body(ITEMS))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        return id.longValue();
+    }
+
     @Test
-    @DisplayName("협력사는 위험성평가를 작성할 수 없다 (403)")
-    void partnerCannotCreate() throws Exception {
-        postJson(partnerToken, body(ITEMS)).andExpect(status().isForbidden());
+    @DisplayName("원청이 쓰면 바로 승인, 협력사가 쓰면 승인 대기이고 작성 회사가 기록된다")
+    void statusByAuthor() throws Exception {
+        postJson(inspectorToken, body(ITEMS))
+                .andExpect(jsonPath("$.status").value("APPROVED"))
+                .andExpect(jsonPath("$.reviewedByName").value("점검자"));
+        postJson(partnerToken, body(ITEMS))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("SUBMITTED"))
+                .andExpect(jsonPath("$.companyName").value("가상 설비공사"));
+    }
+
+    @Test
+    @DisplayName("승인 전 평가는 작성 회사와 원청만 보고, 승인되면 다른 협력사도 본다")
+    void visibility() throws Exception {
+        long id = submitByPartner();
+        // 다른 협력사: 목록에 없고 상세는 404
+        getWith("/api/risk-assessments", otherPartnerToken).andExpect(jsonPath("$.length()").value(0));
+        getWith("/api/risk-assessments/" + id, otherPartnerToken).andExpect(status().isNotFound());
+        // 원청: 승인 대기 목록에 보임
+        getWith("/api/risk-assessments?status=SUBMITTED", inspectorToken).andExpect(jsonPath("$.length()").value(1));
+        // 대시보드: 승인 대기 1건, 승인 전이라 "높은 위험"에는 아직 안 나옴
+        getWith("/api/dashboard", inspectorToken)
+                .andExpect(jsonPath("$.riskReview.submitted").value(1))
+                .andExpect(jsonPath("$.highRisks.length()").value(0));
+        // 협력사는 승인할 수 없음 (403)
+        postTo("/api/risk-assessments/" + id + "/approve", partnerToken, "{}").andExpect(status().isForbidden());
+        // 원청 승인 후에는 다른 협력사도 봄
+        postTo("/api/risk-assessments/" + id + "/approve", inspectorToken, "{}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
+        getWith("/api/risk-assessments/" + id, otherPartnerToken).andExpect(status().isOk());
+        // 두 번 승인하면 409
+        postTo("/api/risk-assessments/" + id + "/approve", inspectorToken, "{}").andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("반려는 의견이 필수이고, 작성 회사가 고쳐서 다시 내면 승인 대기가 된다")
+    void rejectAndResubmit() throws Exception {
+        long id = submitByPartner();
+        postTo("/api/risk-assessments/" + id + "/reject", inspectorToken, "{\"comment\":\"\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("REJECT_REASON_REQUIRED"));
+        postTo("/api/risk-assessments/" + id + "/reject", inspectorToken, "{\"comment\":\"끼임 대책 구체적으로\"}")
+                .andExpect(jsonPath("$.status").value("REJECTED"))
+                .andExpect(jsonPath("$.reviewComment").value("끼임 대책 구체적으로"));
+        // 항목 하나로 줄여서 다시 제출 (기존 항목은 지워지고 새로 1번부터)
+        String fixed = "[{\"task\":\"프레스 금형 교체\",\"hazard\":\"끼임\",\"frequency\":5,\"severity\":4,"
+                + "\"measure\":\"LOTO 후 양수 버튼 확인\",\"residualFrequency\":1,\"residualSeverity\":4}]";
+        mockMvc.perform(put("/api/risk-assessments/" + id).header("Authorization", "Bearer " + partnerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(fixed)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUBMITTED"))
+                .andExpect(jsonPath("$.itemCount").value(1))
+                .andExpect(jsonPath("$.items[0].seq").value(1))
+                .andExpect(jsonPath("$.items[0].residualScore").value(4));
+    }
+
+    @Test
+    @DisplayName("다른 회사 평가는 고칠 수 없고, 승인된 평가도 고칠 수 없다")
+    void editRules() throws Exception {
+        long id = submitByPartner();
+        // 원청 계정이 협력사 평가를 고치려 하면 403
+        mockMvc.perform(put("/api/risk-assessments/" + id).header("Authorization", "Bearer " + inspectorToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(ITEMS)))
+                .andExpect(status().isForbidden());
+        postTo("/api/risk-assessments/" + id + "/approve", inspectorToken, "{}");
+        // 승인 뒤에는 작성 회사도 고칠 수 없음 (409)
+        mockMvc.perform(put("/api/risk-assessments/" + id).header("Authorization", "Bearer " + partnerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(ITEMS)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RISK_NOT_EDITABLE"));
     }
 
     @Test

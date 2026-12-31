@@ -12,6 +12,8 @@ public record LoginResponse(
     String email,
     // 역할 (화면에서 메뉴를 나눌 때 사용)
     Role role,
+    // 소속 회사 ID (화면에서 "내 회사 것인지" 판단할 때 사용, 권한 검사는 서버가 함)
+    Long companyId,
     // 소속 회사 이름
     String companyName,
     // 액세스 토큰

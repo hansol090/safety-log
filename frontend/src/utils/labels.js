@@ -32,6 +32,9 @@ export const actionStatusLabel = {
   VERIFIED: '확인완료',
 }
 
+// 위험성평가 상태
+export const riskStatusLabel = { SUBMITTED: '승인 대기', REJECTED: '반려', APPROVED: '승인' }
+
 // 위험성 등급
 export const riskLevelLabel = { LOW: '낮음', MEDIUM: '보통', HIGH: '높음', VERY_HIGH: '매우 높음' }
 

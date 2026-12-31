@@ -82,12 +82,17 @@ public class DashboardService {
                 .map(TbmResponse::summary).toList();
         int attendees = tbmLogs.stream().mapToInt(TbmResponse::attendeeCount).sum();
 
-        // 4) 높음 이상 항목이 있는 최근 위험성평가 (작업자에게 공유하는 자료라 회사 조건 없음)
+        // 4) 높음 이상 항목이 있는 최근 위험성평가 (승인된 것만, 작업자에게 공유하는 자료라 회사 조건 없음)
         List<RiskHighlight> highRisks = riskRepository.findHighlights(siteId,
-                List.of(RiskLevel.HIGH, RiskLevel.VERY_HIGH), PageRequest.of(0, RISK_HIGHLIGHT_LIMIT));
+                List.of(RiskLevel.HIGH, RiskLevel.VERY_HIGH), RiskStatus.APPROVED,
+                PageRequest.of(0, RISK_HIGHLIGHT_LIMIT));
+        // 5) 위험성평가 승인 대기·반려 수 (원청: 전체, 협력사: 자기 회사 것)
+        DashboardResponse.RiskReview riskReview = new DashboardResponse.RiskReview(
+                riskRepository.countByStatus(RiskStatus.SUBMITTED, siteId, companyId),
+                riskRepository.countByStatus(RiskStatus.REJECTED, siteId, companyId));
 
         return new DashboardResponse(today, inspections, equipmentStatusCounts(equipment), openActions, overdue,
-                new DashboardResponse.TbmSummary(tbmLogs.size(), attendees, tbmLogs), highRisks);
+                new DashboardResponse.TbmSummary(tbmLogs.size(), attendees, tbmLogs), highRisks, riskReview);
     }
 
     // 일일·주간·월간 진행률 (쿼리 2번: 사용 중 점검표 목록, 이번 기간 완료 목록)

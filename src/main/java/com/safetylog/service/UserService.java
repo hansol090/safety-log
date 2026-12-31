@@ -69,6 +69,7 @@ public class UserService {
                 user.getName(),
                 user.getEmail(),
                 user.getRole(),
+                user.getCompany().getId(),
                 user.getCompany().getName(),
                 token
         );

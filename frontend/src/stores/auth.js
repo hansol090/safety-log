@@ -6,7 +6,7 @@ import { reactive } from 'vue'
 export const auth = reactive({
   // 액세스 토큰 (30분)
   token: null,
-  // 로그인한 사용자 { userId, name, email, role, companyName }
+  // 로그인한 사용자 { userId, name, email, role, companyId, companyName }
   user: null,
   // 앱을 처음 열 때 로그인 복구를 시도했는지 (라우터가 기다리는 데 사용)
   ready: false,
@@ -19,6 +19,7 @@ export const auth = reactive({
       name: data.name,
       email: data.email,
       role: data.role,
+      companyId: data.companyId,
       companyName: data.companyName,
     }
   },

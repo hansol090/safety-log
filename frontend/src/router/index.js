@@ -43,9 +43,10 @@ const routes = [
   { path: '/tbm', name: 'tbm', component: TbmListView },
   { path: '/tbm/new', name: 'tbm-new', component: TbmFormView },
   { path: '/tbm/:id', name: 'tbm-detail', component: TbmDetailView, props: true },
-  // 위험성평가: 목록·상세는 모두, 작성은 원청만
+  // 위험성평가: 목록·상세·작성은 모두 (협력사 평가는 원청 승인 필요), 고치기는 작성 회사 (서버가 검사)
   { path: '/risks', name: 'risks', component: RiskListView },
-  { path: '/risks/new', name: 'risk-new', component: RiskFormView, meta: { roles: ['ADMIN', 'INSPECTOR'] } },
+  { path: '/risks/new', name: 'risk-new', component: RiskFormView },
+  { path: '/risks/:id/edit', name: 'risk-edit', component: RiskFormView, props: true },
   { path: '/risks/:id', name: 'risk-detail', component: RiskDetailView, props: true },
 ]
 

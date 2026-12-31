@@ -24,7 +24,7 @@ class RiskAssessmentTest {
 
     // 평가 만들기 도우미 (사업장·평가자는 규칙 검사에 필요 없어서 null)
     private RiskAssessment create(RiskItem.Input... inputs) {
-        return RiskAssessment.create(null, null, "조립 1라인 정기 평가", null, now, List.of(inputs));
+        return RiskAssessment.create(null, null, "조립 1라인 정기 평가", null, null, true, now, List.of(inputs));
     }
 
     // 지정한 에러 코드로 거절되는지

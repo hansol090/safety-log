@@ -88,6 +88,11 @@ watch(siteId, load)
     <!-- 원청에게만: 협력사가 올린 장비 등록 신청이 있으면 바로 승인 대기 목록으로 -->
     <RouterLink v-if="pendingApprovals && !auth.is('CONTRACTOR')" to="/equipment?status=APPROVAL_PENDING"
       class="card pending">장비 등록 승인 대기 <strong>{{ pendingApprovals }}</strong>건 · 확인하기 →</RouterLink>
+    <!-- 위험성평가: 원청에게는 승인 대기, 협력사에게는 반려된 자기 회사 평가 -->
+    <RouterLink v-if="data.riskReview.submitted && !auth.is('CONTRACTOR')" to="/risks?status=SUBMITTED"
+      class="card pending">위험성평가 승인 대기 <strong>{{ data.riskReview.submitted }}</strong>건 · 확인하기 →</RouterLink>
+    <RouterLink v-if="data.riskReview.rejected && auth.is('CONTRACTOR')" to="/risks?status=REJECTED"
+      class="card pending rejected">반려된 위험성평가 <strong>{{ data.riskReview.rejected }}</strong>건 · 고쳐서 다시 제출하기 →</RouterLink>
 
     <section class="tiles">
       <div v-for="t in tiles" :key="t.label" class="card tile" :class="t.tone">
@@ -208,6 +213,7 @@ section { margin-bottom: 14px; }
 .chip.PENDING_ENTRY { background: #fef3c7; color: var(--warn); }
 .chip.APPROVAL_PENDING { background: #e8eefb; color: #3b5bae; }
 .chip.REJECTED { background: #fde8e8; color: var(--danger); }
+.pending.rejected { color: var(--danger); background: #fbe9ea; border-color: #f3cfd2; }
 .pending { display: block; margin-bottom: 12px; color: #3b5bae; text-decoration: none; background: #eef2fc; border-color: #d6def5; }
 ul { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
 </style>
