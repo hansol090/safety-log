@@ -65,18 +65,31 @@ public class Equipment {
     protected Equipment() {
     }
 
-    // 장비 등록: 처음에는 항상 반입 대기 (반입 점검을 통과해야 사용 가능)
+    // 원청 직접 등록: 승인 절차 없이 바로 반입 대기 (반입 점검을 통과해야 사용 가능)
     public Equipment(Site site, EquipmentType type, String manageNo, String model,
                      Company ownerCompany, LocalDate legalInspectionDue) {
+        this(site, type, manageNo, model, ownerCompany, legalInspectionDue, EquipmentStatus.PENDING_ENTRY);
+        // 승인이 필요 없으니 QR 토큰도 바로 발급
+        this.qrToken = QrToken.generate();
+    }
+
+    // 상태를 정해서 만드는 내부 생성자
+    private Equipment(Site site, EquipmentType type, String manageNo, String model,
+                      Company ownerCompany, LocalDate legalInspectionDue, EquipmentStatus status) {
         this.site = site;
         this.type = type;
         this.manageNo = manageNo;
         this.model = model;
         this.ownerCompany = ownerCompany;
         this.legalInspectionDue = legalInspectionDue;
-        this.status = EquipmentStatus.PENDING_ENTRY;
-        // 등록할 때 QR 토큰도 함께 발급
-        this.qrToken = QrToken.generate();
+        this.status = status;
+    }
+
+    // 협력사 등록 신청: 승인 대기로 시작, QR은 승인할 때 발급
+    public static Equipment requested(Site site, EquipmentType type, String manageNo, String model,
+                                      Company ownerCompany, LocalDate legalInspectionDue) {
+        return new Equipment(site, type, manageNo, model, ownerCompany, legalInspectionDue,
+                EquipmentStatus.APPROVAL_PENDING);
     }
 
     // 처음 저장되기 직전에 등록 시각 기록
@@ -94,6 +107,39 @@ public class Equipment {
         this.status = next;
     }
 
+    // 이력 한 줄 만들기 (신청·직접 등록처럼 상태 변경 없이 기록만 할 때)
+    public EquipmentApproval log(EquipmentApprovalAction action, String comment, User actor, LocalDateTime at) {
+        return new EquipmentApproval(this, action, comment, actor, at);
+    }
+
+    // 원청 승인: 반입 대기로 바꾸고 QR 토큰 발급 (승인 대기가 아니면 409)
+    public EquipmentApproval approve(User actor, LocalDateTime at) {
+        changeStatus(EquipmentStatus.PENDING_ENTRY);
+        this.qrToken = QrToken.generate();
+        return log(EquipmentApprovalAction.APPROVED, null, actor, at);
+    }
+
+    // 원청 반려: 사유 필수 (비어 있으면 400, 승인 대기가 아니면 409)
+    public EquipmentApproval reject(String reason, User actor, LocalDateTime at) {
+        if (reason == null || reason.isBlank()) {
+            throw new CustomException(ErrorCode.REJECT_REASON_REQUIRED);
+        }
+        changeStatus(EquipmentStatus.REJECTED);
+        return log(EquipmentApprovalAction.REJECTED, reason.trim(), actor, at);
+    }
+
+    // 반려된 신청을 고쳐서 다시 신청 (반려 상태가 아니면 409)
+    public EquipmentApproval resubmit(Site site, EquipmentType type, String manageNo, String model,
+                                      LocalDate legalInspectionDue, User actor, LocalDateTime at) {
+        changeStatus(EquipmentStatus.APPROVAL_PENDING);
+        this.site = site;
+        this.type = type;
+        this.manageNo = manageNo;
+        this.model = model;
+        this.legalInspectionDue = legalInspectionDue;
+        return log(EquipmentApprovalAction.RESUBMITTED, null, actor, at);
+    }
+
     // 지금 상태에서 이 주기의 점검을 할 수 있는지 (반입 점검은 반입 대기 장비만, 정기 점검은 사용 가능 장비만)
     public boolean canBeInspected(InspectionCycle cycle) {
         return cycle == InspectionCycle.ENTRY
@@ -102,7 +148,9 @@ public class Equipment {
     }
 
     // QR 토큰이 없으면 발급 (토큰 컬럼이 생기기 전에 등록된 장비용)
+    // 승인 전·반려된 장비는 QR을 만들 수 없음 (409)
     public String ensureQrToken() {
+        requireApproved();
         if (qrToken == null) {
             qrToken = QrToken.generate();
         }
@@ -111,8 +159,16 @@ public class Equipment {
 
     // QR 재발급 (라벨 분실·훼손 시: 새 토큰으로 바꿔 이전 QR은 더 이상 열리지 않게)
     public String reissueQrToken() {
+        requireApproved();
         qrToken = QrToken.generate();
         return qrToken;
+    }
+
+    // 원청 승인을 거친 장비인지 확인 (아니면 409)
+    private void requireApproved() {
+        if (!status.isApproved()) {
+            throw new CustomException(ErrorCode.EQUIPMENT_NOT_APPROVED);
+        }
     }
 
     // 이 장비를 볼 수 있는지: 협력사 담당자는 자기 회사가 반입한 장비만

@@ -4,6 +4,7 @@ import LoginView from '@/views/LoginView.vue'
 import DashboardView from '@/views/DashboardView.vue'
 import EquipmentListView from '@/views/EquipmentListView.vue'
 import EquipmentDetailView from '@/views/EquipmentDetailView.vue'
+import EquipmentFormView from '@/views/EquipmentFormView.vue'
 import InspectionView from '@/views/InspectionView.vue'
 import ActionListView from '@/views/ActionListView.vue'
 import ActionDetailView from '@/views/ActionDetailView.vue'
@@ -22,6 +23,10 @@ const routes = [
   { path: '/', name: 'dashboard', component: DashboardView },
   // 장비 목록 → 장비 상세(주기별 점검 상태·이력) → 점검 화면
   { path: '/equipment', name: 'equipment', component: EquipmentListView },
+  // 등록: 관리자는 직접 등록, 협력사는 신청 / 반려된 신청 고치기는 협력사만 ('/equipment/new'를 ':id'보다 먼저)
+  { path: '/equipment/new', name: 'equipment-new', component: EquipmentFormView, meta: { roles: ['ADMIN', 'CONTRACTOR'] } },
+  { path: '/equipment/:id/edit', name: 'equipment-edit', component: EquipmentFormView, props: true,
+    meta: { roles: ['CONTRACTOR'] } },
   { path: '/equipment/:id', name: 'equipment-detail', component: EquipmentDetailView, props: true },
   // 점검 화면 하나를 장비·구역이 같이 씀 (kind로 구분)
   { path: '/equipment/:id/inspect/:cycle', name: 'inspect', component: InspectionView,

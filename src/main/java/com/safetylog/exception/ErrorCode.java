@@ -100,6 +100,9 @@ public enum ErrorCode {
     // 409: 지금 장비 상태에서 할 수 없는 점검 (반입 점검은 반입 대기, 정기 점검은 사용 가능 장비만)
     EQUIPMENT_NOT_INSPECTABLE(HttpStatus.CONFLICT, "지금 장비 상태에서는 이 점검을 할 수 없어요."),
 
+    // 409: 원청 승인 전이거나 반려된 장비 (QR 발급 불가)
+    EQUIPMENT_NOT_APPROVED(HttpStatus.CONFLICT, "아직 승인되지 않은 장비예요."),
+
     // 409: 같은 장비·주기·기간에 이미 점검함
     DUPLICATE_INSPECTION(HttpStatus.CONFLICT, "이 기간에는 이미 점검을 마쳤어요."),
 

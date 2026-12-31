@@ -107,6 +107,8 @@ public class DevData {
         available(new Equipment(site, forklift, "FL-003", "가상 3톤", rental, today.plusMonths(10)));
         equipmentRepository.save(new Equipment(site, forklift, "FL-004", "가상 3톤", rental, today.plusYears(1)));
         available(new Equipment(site, lift, "AWP-001", "가상 시저형", crane, today.plusMonths(3)));
+        // 협력사가 올린 등록 신청 1건 (원청 계정으로 승인·반려를 눌러 볼 수 있게)
+        equipmentRepository.save(Equipment.requested(site, forklift, "FL-005", "가상 2.5톤", rental, today.plusMonths(8)));
 
         // 어제 FL-002 일일 점검에서 브레이크 불량 → 사용 중지 + 조치 요청 (조치 흐름을 바로 눌러 볼 수 있게)
         LocalDateTime yesterday = now.minusDays(1);

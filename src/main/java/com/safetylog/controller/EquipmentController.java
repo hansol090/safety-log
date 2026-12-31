@@ -1,5 +1,8 @@
 package com.safetylog.controller;
 
+import com.safetylog.dto.EquipmentApplyRequest;
+import com.safetylog.dto.EquipmentApprovalResponse;
+import com.safetylog.dto.EquipmentRejectRequest;
 import com.safetylog.dto.EquipmentRequest;
 import com.safetylog.dto.EquipmentResponse;
 import com.safetylog.dto.EquipmentTypeResponse;
@@ -45,12 +48,55 @@ public class EquipmentController {
         return equipmentService.listTypes();
     }
 
-    @Operation(summary = "장비 등록", description = "관리자 전용. 반입 대기(PENDING_ENTRY) 상태로 등록되고, 관리번호가 겹치면 409.")
+    @Operation(summary = "장비 직접 등록", description = "관리자 전용. 승인 없이 반입 대기(PENDING_ENTRY)로 등록되고, 관리번호가 겹치면 409.")
     @PostMapping("/equipment")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('ADMIN')")
-    public EquipmentResponse register(@Valid @RequestBody EquipmentRequest request) {
-        return equipmentService.register(request);
+    public EquipmentResponse register(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser loginUser,
+                                      @Valid @RequestBody EquipmentRequest request) {
+        return equipmentService.register(loginUser, request);
+    }
+
+    @Operation(summary = "장비 등록 신청", description = "협력사 전용. 자기 회사 장비로 승인 대기(APPROVAL_PENDING) 상태가 되고, QR은 승인 때 발급.")
+    @PostMapping("/equipment/requests")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('CONTRACTOR')")
+    public EquipmentResponse apply(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser loginUser,
+                                   @Valid @RequestBody EquipmentApplyRequest request) {
+        return equipmentService.apply(loginUser, request);
+    }
+
+    @Operation(summary = "반려된 신청 고쳐서 재신청", description = "협력사 전용, 자기 회사 장비만. 반려 상태가 아니면 409.")
+    @PutMapping("/equipment/{id}/request")
+    @PreAuthorize("hasRole('CONTRACTOR')")
+    public EquipmentResponse resubmit(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser loginUser,
+                                      @PathVariable("id") Long id,
+                                      @Valid @RequestBody EquipmentApplyRequest request) {
+        return equipmentService.resubmit(loginUser, id, request);
+    }
+
+    @Operation(summary = "장비 등록 승인", description = "관리자·점검자. 반입 대기로 바뀌고 QR이 발급됨. 승인 대기가 아니면 409.")
+    @PostMapping("/equipment/{id}/approve")
+    @PreAuthorize("hasAnyRole('ADMIN', 'INSPECTOR')")
+    public EquipmentResponse approve(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser loginUser,
+                                     @PathVariable("id") Long id) {
+        return equipmentService.approve(loginUser, id);
+    }
+
+    @Operation(summary = "장비 등록 반려", description = "관리자·점검자. 사유 필수(없으면 400), 승인 대기가 아니면 409.")
+    @PostMapping("/equipment/{id}/reject")
+    @PreAuthorize("hasAnyRole('ADMIN', 'INSPECTOR')")
+    public EquipmentResponse reject(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser loginUser,
+                                    @PathVariable("id") Long id,
+                                    @Valid @RequestBody EquipmentRejectRequest request) {
+        return equipmentService.reject(loginUser, id, request.reason());
+    }
+
+    @Operation(summary = "장비 승인 이력", description = "신청·재신청·승인·반려 기록. 협력사는 자기 회사 장비만.")
+    @GetMapping("/equipment/{id}/approvals")
+    public List<EquipmentApprovalResponse> approvals(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser loginUser,
+                                                     @PathVariable("id") Long id) {
+        return equipmentService.approvals(loginUser, id);
     }
 
     @Operation(summary = "장비 목록", description = "사업장·상태·종류로 거를 수 있고, 협력사 담당자는 자기 회사 장비만 보입니다.")

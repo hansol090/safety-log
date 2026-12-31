@@ -61,4 +61,32 @@ class EquipmentStatusTest {
         assertThatThrownBy(() -> equipment.changeStatus(EquipmentStatus.AVAILABLE))
                 .isInstanceOf(CustomException.class);
     }
+
+    @Test
+    @DisplayName("협력사 신청은 승인 대기로 시작하고 QR 토큰이 없다")
+    void requestedStartsApprovalPending() {
+        Equipment equipment = Equipment.requested(null, null, "FL-002", null, null, null);
+        assertThat(equipment.getStatus()).isEqualTo(EquipmentStatus.APPROVAL_PENDING);
+        assertThat(equipment.getQrToken()).isNull();
+    }
+
+    @Test
+    @DisplayName("승인 대기 → 반려 → 승인 대기 → 반입 대기로 갈 수 있지만, 반려에서 바로 반입 대기로는 못 간다")
+    void approvalFlow() {
+        Equipment equipment = Equipment.requested(null, null, "FL-002", null, null, null);
+        equipment.changeStatus(EquipmentStatus.REJECTED);
+        assertThatThrownBy(() -> equipment.changeStatus(EquipmentStatus.PENDING_ENTRY))
+                .isInstanceOf(CustomException.class);
+        equipment.changeStatus(EquipmentStatus.APPROVAL_PENDING);
+        equipment.changeStatus(EquipmentStatus.PENDING_ENTRY);
+        assertThat(equipment.getStatus().isApproved()).isTrue();
+    }
+
+    @Test
+    @DisplayName("승인 전 장비는 점검할 수 없다")
+    void pendingCannotBeInspected() {
+        Equipment equipment = Equipment.requested(null, null, "FL-002", null, null, null);
+        assertThat(equipment.canBeInspected(InspectionCycle.ENTRY)).isFalse();
+        assertThat(equipment.canBeInspected(InspectionCycle.DAILY)).isFalse();
+    }
 }

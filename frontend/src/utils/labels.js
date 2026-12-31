@@ -8,9 +8,20 @@ export const cycleLabel = { ENTRY: '반입', DAILY: '일일', WEEKLY: '주간', 
 
 // 장비 상태
 export const equipmentStatusLabel = {
+  APPROVAL_PENDING: '승인 대기',
+  REJECTED: '반려',
   PENDING_ENTRY: '반입 대기',
   AVAILABLE: '사용 가능',
   SUSPENDED: '사용 중지',
+}
+
+// 장비 승인 이력
+export const approvalActionLabel = {
+  REQUESTED: '등록 신청',
+  RESUBMITTED: '재신청',
+  APPROVED: '승인',
+  REJECTED: '반려',
+  REGISTERED: '원청 직접 등록',
 }
 
 // 조치 상태

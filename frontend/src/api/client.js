@@ -49,3 +49,20 @@ export async function api(path, { method = 'GET', body, retry = true } = {}) {
   }
   return data
 }
+
+// 이미지 같은 파일 받기 (JSON이 아닌 응답용, 토큰 만료 시 한 번 재발급 후 다시 시도)
+export async function apiBlob(path, retry = true) {
+  const headers = auth.token ? { Authorization: `Bearer ${auth.token}` } : {}
+  const response = await fetch(`/api${path}`, { headers })
+  if (response.status === 401 && retry && auth.token) {
+    if (await auth.refresh()) return apiBlob(path, false)
+    auth.clear()
+    throw new ApiError(401, 'TOKEN_EXPIRED', '로그인이 만료되었습니다. 다시 로그인해 주세요.')
+  }
+  // 에러는 JSON으로 오므로 메시지를 꺼내서 던짐
+  if (!response.ok) {
+    const data = await response.json().catch(() => null)
+    throw new ApiError(response.status, data?.code, data?.message ?? `요청 실패 (HTTP ${response.status})`)
+  }
+  return response.blob()
+}

@@ -15,6 +15,9 @@ public interface EquipmentRepository extends JpaRepository<Equipment, Long> {
     // 관리번호가 이미 있는지
     boolean existsByManageNo(String manageNo);
 
+    // 다른 장비가 이 관리번호를 쓰고 있는지 (재신청 때 자기 자신은 빼고 확인)
+    boolean existsByManageNoAndIdNot(String manageNo, Long id);
+
     // 관리번호로 찾기 (QR에 관리번호를 담아 장비를 찾을 때)
     Optional<Equipment> findByManageNo(String manageNo);
 

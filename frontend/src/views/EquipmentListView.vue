@@ -1,11 +1,14 @@
 <script setup>
 import { ref, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { getEquipmentList } from '@/api/equipment'
 import { equipmentStatusLabel } from '@/utils/labels'
+import { auth } from '@/stores/auth'
 
 // 장비 목록, 상태 필터('' = 전체), 에러
 const list = ref([])
-const status = ref('')
+// 대시보드의 '승인 대기' 링크처럼 주소에 ?status=가 있으면 그 상태로 시작
+const status = ref(useRoute().query.status ?? '')
 const error = ref('')
 const loading = ref(false)
 
@@ -36,10 +39,16 @@ watch(status, load)
 <template>
   <div class="head">
     <h2>장비</h2>
-    <select v-model="status">
-      <option value="">전체 상태</option>
-      <option v-for="(label, key) in equipmentStatusLabel" :key="key" :value="key">{{ label }}</option>
-    </select>
+    <div class="tools">
+      <select v-model="status">
+        <option value="">전체 상태</option>
+        <option v-for="(label, key) in equipmentStatusLabel" :key="key" :value="key">{{ label }}</option>
+      </select>
+      <!-- 협력사는 등록 신청, 관리자는 직접 등록 (점검자는 승인만) -->
+      <RouterLink v-if="auth.is('CONTRACTOR', 'ADMIN')" to="/equipment/new" class="btn primary">
+        {{ auth.is('ADMIN') ? '장비 등록' : '등록 신청' }}
+      </RouterLink>
+    </div>
   </div>
   <p v-if="error" class="error">{{ error }}</p>
   <p v-else-if="loading" class="muted">불러오는 중…</p>
@@ -64,6 +73,7 @@ watch(status, load)
 <style scoped>
 .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 h2 { margin: 0; }
+.tools { display: flex; gap: 8px; align-items: center; }
 select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
 .item { display: grid; gap: 4px; color: inherit; text-decoration: none; }

@@ -40,6 +40,9 @@ const tiles = computed(() => {
   ]
 })
 
+// 승인 대기 장비 수 (협력사가 신청한 것)
+const pendingApprovals = computed(() => data.value?.equipmentStatus.APPROVAL_PENDING ?? 0)
+
 // 진행률 퍼센트 (대상이 0이면 100%로 보여 줌: 할 점검이 없음)
 function percent(c) {
   return c.targetCount === 0 ? 100 : Math.round((c.doneCount / c.targetCount) * 100)
@@ -82,6 +85,10 @@ watch(siteId, load)
 
   <template v-else>
     <!-- 0) 요약 숫자 -->
+    <!-- 원청에게만: 협력사가 올린 장비 등록 신청이 있으면 바로 승인 대기 목록으로 -->
+    <RouterLink v-if="pendingApprovals && !auth.is('CONTRACTOR')" to="/equipment?status=APPROVAL_PENDING"
+      class="card pending">장비 등록 승인 대기 <strong>{{ pendingApprovals }}</strong>건 · 확인하기 →</RouterLink>
+
     <section class="tiles">
       <div v-for="t in tiles" :key="t.label" class="card tile" :class="t.tone">
         <span class="muted">{{ t.label }}</span>
@@ -199,5 +206,8 @@ section { margin-bottom: 14px; }
 .chip.AVAILABLE { background: #e7f3ec; color: var(--ok); }
 .chip.SUSPENDED { background: #fde8e8; color: var(--danger); }
 .chip.PENDING_ENTRY { background: #fef3c7; color: var(--warn); }
+.chip.APPROVAL_PENDING { background: #e8eefb; color: #3b5bae; }
+.chip.REJECTED { background: #fde8e8; color: var(--danger); }
+.pending { display: block; margin-bottom: 12px; color: #3b5bae; text-decoration: none; background: #eef2fc; border-color: #d6def5; }
 ul { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
 </style>
