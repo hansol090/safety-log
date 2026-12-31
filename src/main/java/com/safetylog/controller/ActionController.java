@@ -1,5 +1,6 @@
 package com.safetylog.controller;
 
+import com.safetylog.dto.ActionAssignRequest;
 import com.safetylog.dto.ActionCommentRequest;
 import com.safetylog.dto.ActionCompleteRequest;
 import com.safetylog.dto.ActionResponse;
@@ -10,12 +11,13 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-// 부적합 조치 API (요청 → 조치중 → 조치완료 → 확인완료, 반려는 조치완료 → 조치중)
+// 부적합 조치 API (미할당 → 요청 → 조치중 → 조치완료 → 확인완료, 반려는 조치완료 → 조치중)
 @Tag(name = "조치", description = "점검 불량 항목의 조치 요청·처리·확인")
 @RestController
 @RequestMapping("/api/actions")
@@ -28,7 +30,7 @@ public class ActionController {
         this.actionService = actionService;
     }
 
-    @Operation(summary = "조치 목록", description = "기한이 가까운 순. 협력사 담당자는 자기 회사에 배정된 조치만 보입니다.")
+    @Operation(summary = "조치 목록", description = "미할당이 먼저, 그다음 기한이 가까운 순. 협력사 담당자는 자기 회사에 할당된 조치만 보입니다.")
     @GetMapping
     public List<ActionResponse> search(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser loginUser,
                                        @RequestParam(name = "status", required = false) ActionStatus status,
@@ -41,6 +43,15 @@ public class ActionController {
     public ActionResponse get(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser loginUser,
                               @PathVariable("id") Long id) {
         return actionService.get(loginUser, id);
+    }
+
+    @Operation(summary = "조치 할당", description = "원청(관리자·점검자)만. 미할당 조치에 담당 회사·기한(오늘 이후)·지시사항을 정하면 요청 상태가 되고 그 회사에 보입니다. 이미 할당됐으면 409.")
+    @PostMapping("/{id}/assign")
+    @PreAuthorize("hasAnyRole('ADMIN', 'INSPECTOR')")
+    public ActionResponse assign(@Parameter(hidden = true) @AuthenticationPrincipal LoginUser loginUser,
+                                 @PathVariable("id") Long id,
+                                 @Valid @RequestBody ActionAssignRequest request) {
+        return actionService.assign(loginUser, id, request);
     }
 
     @Operation(summary = "착수", description = "담당 회사 또는 관리자. 요청 상태에서만 가능.")

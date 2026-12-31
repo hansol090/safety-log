@@ -72,8 +72,11 @@ public class DashboardService {
                 .forEach(c -> openActions.put(c.status(), c.count()));
         List<DashboardResponse.OverdueAction> overdue = actionRepository
                 .findOverdue(companyId, siteId, today, ActionStatus.VERIFIED).stream()
-                .map(a -> new DashboardResponse.OverdueAction(a.getId(), a.getEquipment().getId(),
-                        a.getEquipment().getManageNo(), a.getAnswer().getContent(), a.getAssigneeCompany().getName(),
+                .map(a -> new DashboardResponse.OverdueAction(a.getId(),
+                        a.getEquipment() == null ? null : a.getEquipment().getId(),
+                        a.getEquipment() == null ? null : a.getEquipment().getManageNo(),
+                        a.getZone() == null ? null : a.getZone().getName(),
+                        a.getAnswer().getContent(), a.getAssigneeCompany().getName(),
                         a.getStatus(), a.getDueDate(), ChronoUnit.DAYS.between(a.getDueDate(), today)))
                 .toList();
 

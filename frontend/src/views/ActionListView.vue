@@ -1,12 +1,14 @@
 <script setup>
 import { ref, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { getActions } from '@/api/actions'
 import { actionStatusLabel } from '@/utils/labels'
 import { auth } from '@/stores/auth'
 
 // 조치 목록과 상태 필터 (기본: 끝나지 않은 것만 보이게 '' 대신 화면에서 거름)
 const list = ref([])
-const status = ref('OPEN')
+// 대시보드의 '미할당' 링크처럼 주소에 ?status=가 있으면 그 상태로 시작
+const status = ref(useRoute().query.status ?? 'OPEN')
 const error = ref('')
 const loading = ref(false)
 
@@ -32,7 +34,8 @@ watch(status, load)
   <div class="head">
     <div>
       <h2>조치</h2>
-      <p v-if="auth.is('CONTRACTOR')" class="muted">{{ auth.user.companyName }}에 배정된 조치만 보여요</p>
+      <p v-if="!auth.is('CONTRACTOR')" class="muted">점검 불량은 '미할당'으로 들어와요. 담당 회사·기한을 정해 할당해 주세요.</p>
+      <p v-if="auth.is('CONTRACTOR')" class="muted">{{ auth.user.companyName }}에 할당된 조치만 보여요</p>
     </div>
     <select v-model="status">
       <option value="OPEN">끝나지 않은 조치</option>
@@ -44,15 +47,19 @@ watch(status, load)
   <p v-else-if="loading" class="muted">불러오는 중…</p>
   <p v-else-if="!list.length" class="muted">조치가 없어요.</p>
 
-  <!-- 기한이 가까운 순 (서버 정렬 그대로) -->
+  <!-- 미할당이 먼저, 그다음 기한이 가까운 순 (서버 정렬 그대로) -->
   <div class="list">
     <RouterLink v-for="a in list" :key="a.id" :to="`/actions/${a.id}`" class="card item">
       <div class="row">
-        <strong>{{ a.manageNo }} · {{ a.itemContent }}</strong>
+        <strong>{{ a.manageNo ?? a.zoneName }} · {{ a.itemContent }}</strong>
         <span class="badge" :class="a.status">{{ actionStatusLabel[a.status] }}</span>
       </div>
       <div class="muted">{{ a.failNote }}</div>
-      <div class="row small">
+      <div v-if="a.status === 'UNASSIGNED'" class="row small">
+        <span class="muted">{{ a.siteName }}{{ a.zoneName ? ' · 구역' : '' }}</span>
+        <span class="error">할당 필요</span>
+      </div>
+      <div v-else class="row small">
         <span class="muted">담당 {{ a.assigneeCompanyName }}</span>
         <span :class="a.overdue ? 'badge overdue' : 'muted'">기한 {{ a.dueDate }}{{ a.overdue ? ' 지남' : '' }}</span>
       </div>

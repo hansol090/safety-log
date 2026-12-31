@@ -30,8 +30,8 @@ public record DashboardResponse(
     // 위험성평가 검토 현황 (원청: 전체, 협력사: 자기 회사 것)
     public record RiskReview(long submitted, long rejected) {
     }
-    // 기한 지난 조치 한 건
-    public record OverdueAction(Long id, Long equipmentId, String manageNo, String itemContent,
+    // 기한 지난 조치 한 건 (대상은 장비(ID·관리번호) 또는 구역(이름) 중 하나)
+    public record OverdueAction(Long id, Long equipmentId, String manageNo, String zoneName, String itemContent,
                                 String assigneeCompanyName, ActionStatus status, LocalDate dueDate,
                                 long daysOverdue) {
     }

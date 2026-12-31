@@ -1,5 +1,6 @@
 package com.safetylog.service;
 
+import com.safetylog.dto.ActionAssignRequest;
 import com.safetylog.dto.ActionCommentRequest;
 import com.safetylog.dto.ActionCompleteRequest;
 import com.safetylog.dto.ActionResponse;
@@ -7,6 +8,7 @@ import com.safetylog.entity.*;
 import com.safetylog.exception.CustomException;
 import com.safetylog.exception.ErrorCode;
 import com.safetylog.repository.ActionHistoryRepository;
+import com.safetylog.repository.CompanyRepository;
 import com.safetylog.repository.CorrectiveActionRepository;
 import com.safetylog.repository.StoredFileRepository;
 import com.safetylog.repository.UserRepository;
@@ -19,7 +21,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-// 부적합 조치 처리: 착수·조치완료(담당 회사), 확인·반려(원청), 모두 이력으로 남김
+// 부적합 조치 처리: 할당(원청), 착수·조치완료(담당 회사), 확인·반려(원청), 모두 이력으로 남김
 @Service
 @Transactional(readOnly = true)
 public class ActionService {
@@ -32,19 +34,23 @@ public class ActionService {
     private final StoredFileRepository fileRepository;
     // 사용자 저장소 (처리한 사람 연결)
     private final UserRepository userRepository;
+    // 회사 저장소 (할당할 담당 회사)
+    private final CompanyRepository companyRepository;
     // 서버 시계
     private final Clock clock;
 
     public ActionService(CorrectiveActionRepository actionRepository, ActionHistoryRepository historyRepository,
-                         StoredFileRepository fileRepository, UserRepository userRepository, Clock clock) {
+                         StoredFileRepository fileRepository, UserRepository userRepository,
+                         CompanyRepository companyRepository, Clock clock) {
         this.actionRepository = actionRepository;
         this.historyRepository = historyRepository;
         this.fileRepository = fileRepository;
         this.userRepository = userRepository;
+        this.companyRepository = companyRepository;
         this.clock = clock;
     }
 
-    // 조치 목록: 협력사는 자기 회사에 배정된 조치만
+    // 조치 목록: 협력사는 자기 회사에 할당된 조치만 (미할당 조치는 원청만 봄)
     public List<ActionResponse> search(LoginUser loginUser, ActionStatus status, Long equipmentId) {
         // 협력사면 회사 조건을 토큰의 회사 ID로 강제
         Long companyId = loginUser.role() == Role.CONTRACTOR ? loginUser.companyId() : null;
@@ -56,6 +62,17 @@ public class ActionService {
     // 조치 상세 (이력 포함)
     public ActionResponse get(LoginUser loginUser, Long id) {
         return toDetail(findVisible(loginUser, id));
+    }
+
+    // 할당 (원청만: 컨트롤러에서 역할 검사): 미할당 → 요청, 담당 회사·기한·지시사항 저장
+    @Transactional
+    public ActionResponse assign(LoginUser loginUser, Long id, ActionAssignRequest request) {
+        CorrectiveAction action = findVisible(loginUser, id);
+        Company company = companyRepository.findById(request.companyId())
+                .orElseThrow(() -> new CustomException(ErrorCode.COMPANY_NOT_FOUND));
+        historyRepository.save(action.assign(company, request.dueDate(), request.instruction(),
+                currentUser(loginUser), LocalDate.now(clock), now()));
+        return toDetail(action);
     }
 
     // 착수 (담당 회사 또는 관리자)
@@ -86,7 +103,10 @@ public class ActionService {
         checkPrime(loginUser);
         CorrectiveAction action = findVisible(loginUser, id);
         historyRepository.save(action.verify(request == null ? null : request.comment(), currentUser(loginUser), now()));
-        restoreEquipmentIfDone(action.getEquipment());
+        // 구역 조치는 장비 상태와 상관없음
+        if (action.getEquipment() != null) {
+            restoreEquipmentIfDone(action.getEquipment());
+        }
         return toDetail(action);
     }
 
@@ -108,12 +128,11 @@ public class ActionService {
         }
     }
 
-    // 볼 수 있는 조치만 찾기 (없거나 협력사가 다른 회사 조치면 404)
+    // 볼 수 있는 조치만 찾기 (없거나 협력사가 다른 회사·미할당 조치면 404)
     private CorrectiveAction findVisible(LoginUser loginUser, Long id) {
         CorrectiveAction action = actionRepository.findDetail(id)
                 .orElseThrow(() -> new CustomException(ErrorCode.ACTION_NOT_FOUND));
-        if (loginUser.role() == Role.CONTRACTOR
-                && !action.getAssigneeCompany().getId().equals(loginUser.companyId())) {
+        if (!action.isVisibleTo(loginUser.role(), loginUser.companyId())) {
             throw new CustomException(ErrorCode.ACTION_NOT_FOUND);
         }
         return action;
@@ -121,8 +140,7 @@ public class ActionService {
 
     // 착수·조치완료는 담당 회사 사람 또는 관리자만 (원청 점검자는 협력사 조치를 대신할 수 없음)
     private void checkAssignee(LoginUser loginUser, CorrectiveAction action) {
-        boolean assignee = action.getAssigneeCompany().getId().equals(loginUser.companyId());
-        if (!assignee && loginUser.role() != Role.ADMIN) {
+        if (!action.isAssignedTo(loginUser.companyId()) && loginUser.role() != Role.ADMIN) {
             throw new CustomException(ErrorCode.FORBIDDEN);
         }
     }

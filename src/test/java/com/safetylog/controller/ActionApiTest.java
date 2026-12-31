@@ -88,7 +88,7 @@ class ActionApiTest {
         Long entryTemplateId = templateRepository.save(ChecklistTemplate.create("지게차 반입",
                 InspectionTarget.EQUIPMENT, forklift, InspectionCycle.ENTRY, List.of("헤드가드", "후방 경보음"))).getId();
 
-        // 반입 점검에서 두 항목 모두 불량 → 조치 2건 자동 생성, 장비는 사용 중지
+        // 반입 점검에서 두 항목 모두 불량 → 미할당 조치 2건, 장비는 사용 중지
         mockMvc.perform(post("/api/equipment/" + equipmentId + "/inspections")
                         .header("Authorization", "Bearer " + inspectorToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -100,6 +100,21 @@ class ActionApiTest {
                 .andReturn().getResponse().getContentAsString();
         firstActionId = ((Number) JsonPath.read(list, "$[0].id")).longValue();
         secondActionId = ((Number) JsonPath.read(list, "$[1].id")).longValue();
+        partnerCompanyId = partner.getId();
+        otherPartnerCompanyId = otherPartner.getId();
+        // 점검자가 두 조치를 반입 회사(협력사)에 3일 기한으로 할당
+        assign(firstActionId, partnerCompanyId, LocalDate.now(clock).plusDays(3)).andExpect(status().isOk());
+        assign(secondActionId, partnerCompanyId, LocalDate.now(clock).plusDays(3)).andExpect(status().isOk());
+    }
+
+    // 회사 ID
+    private Long partnerCompanyId;
+    private Long otherPartnerCompanyId;
+
+    // 점검자가 조치를 할당
+    private ResultActions assign(Long actionId, Long companyId, LocalDate dueDate) throws Exception {
+        return postWith("/api/actions/" + actionId + "/assign", inspectorToken,
+                "{\"companyId\":" + companyId + ",\"dueDate\":\"" + dueDate + "\",\"instruction\":\"부품 교체 후 사진\"}");
     }
 
     // 토큰을 붙여 GET
@@ -132,7 +147,7 @@ class ActionApiTest {
     }
 
     @Test
-    @DisplayName("불량 항목마다 조치가 자동으로 만들어지고, 장비를 반입한 협력사에 기한과 함께 배정된다")
+    @DisplayName("할당하면 요청 상태가 되고 담당 회사·기한·지시사항이 저장되며, 이력은 등록·할당 2줄")
     void actionsCreatedFromFailures() throws Exception {
         getWith("/api/actions/" + firstActionId, partnerToken)
                 .andExpect(status().isOk())
@@ -142,9 +157,12 @@ class ActionApiTest {
                 .andExpect(jsonPath("$.failNote").value("헤드가드 균열"))
                 .andExpect(jsonPath("$.dueDate").value(LocalDate.now(clock).plusDays(3).toString()))
                 .andExpect(jsonPath("$.overdue").value(false))
-                .andExpect(jsonPath("$.histories.length()").value(1))
-                .andExpect(jsonPath("$.histories[0].toStatus").value("REQUESTED"))
-                .andExpect(jsonPath("$.histories[0].changedByName").value("점검자"));
+                .andExpect(jsonPath("$.instruction").value("부품 교체 후 사진"))
+                .andExpect(jsonPath("$.assignedByName").value("점검자"))
+                .andExpect(jsonPath("$.histories.length()").value(2))
+                .andExpect(jsonPath("$.histories[0].toStatus").value("UNASSIGNED"))
+                .andExpect(jsonPath("$.histories[1].toStatus").value("REQUESTED"))
+                .andExpect(jsonPath("$.histories[1].changedByName").value("점검자"));
         expectEquipmentStatus("SUSPENDED");
     }
 
@@ -156,10 +174,10 @@ class ActionApiTest {
         expectEquipmentStatus("SUSPENDED");
         finish(secondActionId);
         expectEquipmentStatus("AVAILABLE");
-        // 이력: 요청·착수·조치완료·확인완료 4줄, 오래된 순
+        // 이력: 등록·할당·착수·조치완료·확인완료 5줄, 오래된 순
         getWith("/api/actions/" + firstActionId, inspectorToken)
-                .andExpect(jsonPath("$.histories.length()").value(4))
-                .andExpect(jsonPath("$.histories[3].toStatus").value("VERIFIED"))
+                .andExpect(jsonPath("$.histories.length()").value(5))
+                .andExpect(jsonPath("$.histories[4].toStatus").value("VERIFIED"))
                 .andExpect(jsonPath("$.actionNote").value("부품 교체"));
     }
 
@@ -186,7 +204,7 @@ class ActionApiTest {
         postWith("/api/actions/" + firstActionId + "/reject", inspectorToken, "{\"comment\":\"교체 사진을 올려 주세요\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
-                .andExpect(jsonPath("$.histories[3].comment").value("교체 사진을 올려 주세요"));
+                .andExpect(jsonPath("$.histories[4].comment").value("교체 사진을 올려 주세요"));
         postWith("/api/actions/" + firstActionId + "/complete", partnerToken, "{\"note\":\"교체 완료, 사진 첨부\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DONE"));
@@ -222,5 +240,50 @@ class ActionApiTest {
                 .andExpect(jsonPath("$.code").value("ACTION_NOT_FOUND"));
         postWith("/api/actions/" + firstActionId + "/start", otherPartnerToken, null)
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("미할당 조치는 원청만 보고, 할당 규칙(기한·역할·두 번 할당)을 지킨다")
+    void assignRules() throws Exception {
+        // 새 장비 점검 불량으로 미할당 조치 하나 더 만들기 (setUp의 장비는 사용 중지라 같은 장비로는 점검 불가)
+        Long actionId = newUnassignedAction();
+        getWith("/api/actions?status=UNASSIGNED", inspectorToken)
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].ownerCompanyId").value(partnerCompanyId));
+        // 협력사에게는 미할당 조치가 안 보임 (목록에 없고 상세는 404)
+        getWith("/api/actions", partnerToken).andExpect(jsonPath("$.length()").value(2));
+        getWith("/api/actions/" + actionId, partnerToken).andExpect(status().isNotFound());
+        // 원청 점검자는 조치를 대신 착수할 수 없음 (403)
+        postWith("/api/actions/" + actionId + "/start", inspectorToken, null).andExpect(status().isForbidden());
+        // 지난 날짜로 할당하면 400, 협력사가 할당하면 403
+        assign(actionId, otherPartnerCompanyId, LocalDate.now(clock).minusDays(1))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_DUE_DATE"));
+        postWith("/api/actions/" + actionId + "/assign", partnerToken,
+                "{\"companyId\":" + partnerCompanyId + ",\"dueDate\":\"" + LocalDate.now(clock) + "\"}")
+                .andExpect(status().isForbidden());
+        // 반입 회사가 아닌 다른 협력사에 할당할 수도 있음 → 그 회사에 보임
+        assign(actionId, otherPartnerCompanyId, LocalDate.now(clock)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.assigneeCompanyName").value("다른 협력사"));
+        getWith("/api/actions/" + actionId, otherPartnerToken).andExpect(status().isOk());
+        // 이미 할당된 조치를 다시 할당하면 409
+        assign(actionId, partnerCompanyId, LocalDate.now(clock).plusDays(1)).andExpect(status().isConflict());
+    }
+
+    // 협력사 장비 한 대를 더 등록하고 반입 점검 불량으로 미할당 조치 1건을 만든 뒤 ID를 돌려줌
+    private Long newUnassignedAction() throws Exception {
+        Equipment fl2 = equipmentRepository.save(new Equipment(siteRepository.findAll().get(0),
+                typeRepository.findAll().get(0), "FL-002", null, companyRepository.findById(partnerCompanyId).orElseThrow(), null));
+        Long templateId = templateRepository.findAll().get(0).getId();
+        mockMvc.perform(post("/api/equipment/" + fl2.getId() + "/inspections")
+                        .header("Authorization", "Bearer " + inspectorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"templateId\":" + templateId + ",\"answers\":["
+                                + "{\"seq\":1,\"ok\":false,\"note\":\"헤드가드 균열\"},"
+                                + "{\"seq\":2,\"ok\":true}]}"))
+                .andExpect(status().isCreated());
+        String list = getWith("/api/actions?status=UNASSIGNED", inspectorToken)
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(list, "$[0].id")).longValue();
     }
 }

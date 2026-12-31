@@ -109,6 +109,9 @@ public enum ErrorCode {
     // 400: 조치완료인데 조치 내용이 없음
     ACTION_NOTE_REQUIRED(HttpStatus.BAD_REQUEST, "어떻게 조치했는지 적어 주세요."),
 
+    // 400: 조치 기한이 없거나 오늘보다 앞임
+    INVALID_DUE_DATE(HttpStatus.BAD_REQUEST, "기한은 오늘이나 그 이후 날짜로 정해 주세요."),
+
     // 400: 반려인데 사유가 없음
     REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "반려 사유를 적어 주세요."),
 

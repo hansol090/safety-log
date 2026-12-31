@@ -26,6 +26,7 @@ export const approvalActionLabel = {
 
 // 조치 상태
 export const actionStatusLabel = {
+  UNASSIGNED: '미할당',
   REQUESTED: '요청',
   IN_PROGRESS: '조치중',
   DONE: '조치완료',

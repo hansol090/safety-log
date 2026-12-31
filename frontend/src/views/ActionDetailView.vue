@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { getAction, startAction, completeAction, verifyAction, rejectAction } from '@/api/actions'
+import { getAction, assignAction, startAction, completeAction, verifyAction, rejectAction } from '@/api/actions'
+import { getCompanies } from '@/api/equipment'
 import { uploadPhoto } from '@/api/files'
 import { actionStatusLabel } from '@/utils/labels'
 import { auth } from '@/stores/auth'
@@ -14,13 +15,29 @@ const action = ref(null)
 const note = ref('')
 const photo = ref(null)
 const comment = ref('')
+// 할당 입력값: 담당 회사, 기한(기본 3일 뒤), 지시사항, 회사 선택지
+const assignCompanyId = ref('')
+const dueDate = ref(dateAfter(3))
+const instruction = ref('')
+const companies = ref([])
 // 진행 중, 에러
 const busy = ref(false)
 const error = ref('')
 
-// 불러오기
+// 오늘부터 n일 뒤 날짜 (YYYY-MM-DD, 이 컴퓨터 시간 기준)
+function dateAfter(n) {
+  const d = new Date()
+  d.setDate(d.getDate() + n)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// 불러오기 (미할당이면 원청에게 회사 선택지를 받고, 장비 조치면 반입 회사를 기본으로 고름)
 async function load() {
   action.value = await getAction(props.id)
+  if (action.value.status === 'UNASSIGNED' && canReview.value) {
+    if (!companies.value.length) companies.value = await getCompanies()
+    assignCompanyId.value = action.value.ownerCompanyId ?? ''
+  }
 }
 onMounted(() => load().catch((e) => (error.value = e.message)))
 
@@ -76,8 +93,15 @@ function time(t) {
         <h2>{{ action.itemContent }}</h2>
         <span class="badge" :class="action.status">{{ actionStatusLabel[action.status] }}</span>
       </div>
-      <div><RouterLink :to="`/equipment/${action.equipmentId}`">{{ action.manageNo }}</RouterLink> · 담당 {{ action.assigneeCompanyName }}</div>
-      <div :class="{ error: action.overdue }">기한 {{ action.dueDate }}{{ action.overdue ? ' (지남)' : '' }}</div>
+      <!-- 대상: 장비면 장비 상세로, 구역이면 구역 이름 -->
+      <div>
+        <RouterLink v-if="action.equipmentId" :to="`/equipment/${action.equipmentId}`">{{ action.manageNo }}</RouterLink>
+        <span v-else>구역 {{ action.zoneName }}</span>
+        · {{ action.siteName }}
+        <template v-if="action.assigneeCompanyName"> · 담당 {{ action.assigneeCompanyName }}</template>
+      </div>
+      <div v-if="action.dueDate" :class="{ error: action.overdue }">기한 {{ action.dueDate }}{{ action.overdue ? ' (지남)' : '' }}</div>
+      <div v-if="action.instruction" class="box"><span class="muted">지시사항</span> {{ action.instruction }}</div>
       <div class="box"><span class="muted">불량 사유</span> {{ action.failNote }}</div>
       <img v-if="action.failPhotoUrl" :src="action.failPhotoUrl" alt="불량 사진" />
       <template v-if="action.actionNote">
@@ -88,8 +112,29 @@ function time(t) {
 
     <!-- 지금 상태에서 할 수 있는 일 -->
     <div class="card todo">
+      <!-- 미할당 → 할당 (원청) -->
+      <template v-if="action.status === 'UNASSIGNED'">
+        <template v-if="canReview">
+          <p>조치를 맡을 회사와 기한을 정해 주세요. 할당하면 그 회사 목록에 '요청'으로 나타나요.</p>
+          <label>담당 회사
+            <select v-model="assignCompanyId">
+              <option value="" disabled>선택</option>
+              <option v-for="c in companies" :key="c.id" :value="c.id">
+                {{ c.name }}{{ c.id === action.ownerCompanyId ? ' (반입 회사)' : '' }}
+              </option>
+            </select>
+          </label>
+          <label>기한 <input v-model="dueDate" type="date" :min="dateAfter(0)" /></label>
+          <label>지시사항 (선택)
+            <textarea v-model="instruction" rows="2" maxlength="500" placeholder="예: 부품 교체 후 시운전 사진 첨부"></textarea>
+          </label>
+          <button class="btn primary" :disabled="busy || !assignCompanyId || !dueDate"
+            @click="run(() => assignAction(id, assignCompanyId, dueDate, instruction))">할당</button>
+        </template>
+      </template>
+
       <!-- 요청 → 착수 -->
-      <template v-if="action.status === 'REQUESTED'">
+      <template v-else-if="action.status === 'REQUESTED'">
         <p v-if="canWork">조치를 시작하면 상태가 '조치중'으로 바뀌어요.</p>
         <button v-if="canWork" class="btn primary" :disabled="busy" @click="run(() => startAction(id))">착수</button>
         <p v-else class="muted">담당 회사가 착수하기를 기다리는 중이에요.</p>
@@ -123,7 +168,7 @@ function time(t) {
         <p v-else class="muted">원청이 확인하기를 기다리는 중이에요.</p>
       </template>
 
-      <p v-else class="muted">확인이 끝난 조치예요. 장비의 다른 조치가 모두 끝나면 장비가 다시 사용 가능해져요.</p>
+      <p v-else class="muted">확인이 끝난 조치예요.{{ action.equipmentId ? ' 장비의 다른 조치가 모두 끝나면 장비가 다시 사용 가능해져요.' : '' }}</p>
       <p v-if="error" class="error">{{ error }}</p>
     </div>
 
@@ -150,6 +195,7 @@ img { max-width: 100%; max-height: 260px; border-radius: 10px; object-fit: conta
 .todo { display: grid; gap: 10px; margin-top: 12px; }
 .todo p { margin: 0; }
 label { display: grid; gap: 4px; font-size: 14px; }
+select, input[type="date"] { padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; }
 textarea { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
 .buttons { display: flex; gap: 8px; }
 .btn.danger { border-color: var(--danger); color: var(--danger); }

@@ -88,6 +88,9 @@ watch(siteId, load)
     <!-- 원청에게만: 협력사가 올린 장비 등록 신청이 있으면 바로 승인 대기 목록으로 -->
     <RouterLink v-if="pendingApprovals && !auth.is('CONTRACTOR')" to="/equipment?status=APPROVAL_PENDING"
       class="card pending">장비 등록 승인 대기 <strong>{{ pendingApprovals }}</strong>건 · 확인하기 →</RouterLink>
+    <!-- 조치 미할당: 원청이 담당 회사를 정해야 하는 점검 불량 -->
+    <RouterLink v-if="data.openActions.UNASSIGNED && !auth.is('CONTRACTOR')" to="/actions?status=UNASSIGNED"
+      class="card pending rejected">할당이 필요한 조치 <strong>{{ data.openActions.UNASSIGNED }}</strong>건 · 할당하기 →</RouterLink>
     <!-- 위험성평가: 원청에게는 승인 대기, 협력사에게는 반려된 자기 회사 평가 -->
     <RouterLink v-if="data.riskReview.submitted && !auth.is('CONTRACTOR')" to="/risks?status=SUBMITTED"
       class="card pending">위험성평가 승인 대기 <strong>{{ data.riskReview.submitted }}</strong>건 · 확인하기 →</RouterLink>
@@ -149,7 +152,10 @@ watch(siteId, load)
         <thead><tr><th>장비</th><th>불량 항목</th><th>담당</th><th>상태</th><th>기한</th></tr></thead>
         <tbody>
           <tr v-for="a in data.overdueActions" :key="a.id">
-            <td><RouterLink :to="`/equipment/${a.equipmentId}`">{{ a.manageNo }}</RouterLink></td>
+            <td>
+              <RouterLink v-if="a.equipmentId" :to="`/equipment/${a.equipmentId}`">{{ a.manageNo }}</RouterLink>
+              <span v-else>구역 {{ a.zoneName }}</span>
+            </td>
             <td><RouterLink :to="`/actions/${a.id}`">{{ a.itemContent }}</RouterLink></td>
             <td>{{ a.assigneeCompanyName }}</td>
             <td>{{ actionStatusLabel[a.status] }}</td>

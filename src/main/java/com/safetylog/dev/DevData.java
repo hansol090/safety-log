@@ -110,17 +110,21 @@ public class DevData {
         // 협력사가 올린 등록 신청 1건 (원청 계정으로 승인·반려를 눌러 볼 수 있게)
         equipmentRepository.save(Equipment.requested(site, forklift, "FL-005", "가상 2.5톤", rental, today.plusMonths(8)));
 
-        // 어제 FL-002 일일 점검에서 브레이크 불량 → 사용 중지 + 조치 요청 (조치 흐름을 바로 눌러 볼 수 있게)
+        // 어제 FL-002 일일 점검에서 브레이크·경음기 불량 → 사용 중지
+        // 브레이크는 이미 반입 회사에 할당된 조치(요청), 경음기는 미할당 (원청이 할당해 볼 수 있게)
         LocalDateTime yesterday = now.minusDays(1);
         Inspection failed = inspectionRepository.save(Inspection.ofEquipment(fl2, forkliftDaily, inspector, yesterday,
                 List.of(new Inspection.AnswerInput(1, false, "브레이크 밀림", null),
-                        new Inspection.AnswerInput(2, true, null, null),
+                        new Inspection.AnswerInput(2, false, "경음기 소리 작음", null),
                         new Inspection.AnswerInput(3, true, null, null),
                         new Inspection.AnswerInput(4, true, null, null)), "운전자에게 사용 중지 안내"));
         fl2.changeStatus(EquipmentStatus.SUSPENDED);
         CorrectiveAction action = actionRepository.save(CorrectiveAction.request(failed.getAnswers().get(0), fl2,
                 today.plusDays(2), yesterday));
         historyRepository.save(action.createdHistory(inspector, yesterday));
+        CorrectiveAction unassigned = actionRepository.save(
+                CorrectiveAction.unassigned(failed.getAnswers().get(1), fl2, yesterday));
+        historyRepository.save(unassigned.createdHistory(inspector, yesterday));
 
         // 어제 FL-001은 모두 양호 (오늘 것은 비워 둬서 직접 점검해 보기)
         inspectionRepository.save(Inspection.ofEquipment(fl1, forkliftDaily, inspector, yesterday,

@@ -7,7 +7,7 @@ import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-// 조치 요청: 점검 불량 항목 하나에 대해 담당 회사가 조치하고 원청이 확인
+// 조치: 점검 불량 항목(장비 또는 구역) 하나에 대해 원청이 담당 회사에 할당하고, 담당 회사가 조치하면 원청이 확인
 @Entity
 @Table(name = "corrective_actions")
 public class CorrectiveAction {
@@ -22,23 +22,40 @@ public class CorrectiveAction {
     @JoinColumn(name = "answer_id")
     private InspectionAnswer answer;
 
-    // 대상 장비
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    // 대상 장비 (장비 점검 불량일 때, 구역이면 null)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "equipment_id")
     private Equipment equipment;
 
-    // 조치 담당 회사
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    // 대상 구역 (구역 점검 불량일 때, 장비면 null)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "zone_id")
+    private Zone zone;
+
+    // 조치 담당 회사 (미할당이면 null)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "assignee_company_id")
     private Company assigneeCompany;
+
+    // 원청의 지시사항 (선택)
+    @Column(length = 500)
+    private String instruction;
+
+    // 할당한 사람·시각
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_by")
+    private User assignedBy;
+
+    @Column(name = "assigned_at")
+    private LocalDateTime assignedAt;
 
     // 상태
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ActionStatus status;
 
-    // 기한
-    @Column(name = "due_date", nullable = false)
+    // 기한 (미할당이면 null)
+    @Column(name = "due_date")
     private LocalDate dueDate;
 
     // 조치 내용
@@ -62,22 +79,72 @@ public class CorrectiveAction {
     protected CorrectiveAction() {
     }
 
-    // 불량 항목으로 조치 요청 만들기 (담당은 장비를 반입한 회사)
-    public static CorrectiveAction request(InspectionAnswer answer, Equipment equipment, LocalDate dueDate,
-                                           LocalDateTime now) {
+    // 장비 점검 불량 → 미할당 조치 (원청이 할당해야 협력사에 보임)
+    public static CorrectiveAction unassigned(InspectionAnswer answer, Equipment equipment, LocalDateTime now) {
         CorrectiveAction action = new CorrectiveAction();
         action.answer = answer;
         action.equipment = equipment;
-        action.assigneeCompany = equipment.getOwnerCompany();
-        action.status = ActionStatus.REQUESTED;
-        action.dueDate = dueDate;
+        action.status = ActionStatus.UNASSIGNED;
         action.createdAt = now;
         return action;
     }
 
-    // 생성 이력 (점검자가 요청한 것으로 기록)
+    // 구역 점검 불량 → 미할당 조치
+    public static CorrectiveAction unassignedForZone(InspectionAnswer answer, Zone zone, LocalDateTime now) {
+        CorrectiveAction action = new CorrectiveAction();
+        action.answer = answer;
+        action.zone = zone;
+        action.status = ActionStatus.UNASSIGNED;
+        action.createdAt = now;
+        return action;
+    }
+
+    // 장비 불량을 바로 반입 회사에 요청한 조치 (할당 기능 전에 만든 조치와 같은 모양, 샘플·테스트 데이터용)
+    public static CorrectiveAction request(InspectionAnswer answer, Equipment equipment, LocalDate dueDate,
+                                           LocalDateTime now) {
+        CorrectiveAction action = unassigned(answer, equipment, now);
+        action.assigneeCompany = equipment.getOwnerCompany();
+        action.status = ActionStatus.REQUESTED;
+        action.dueDate = dueDate;
+        return action;
+    }
+
+    // 생성 이력 (점검자가 만든 것으로 기록, 지금 상태로 시작)
     public ActionHistory createdHistory(User inspector, LocalDateTime now) {
-        return new ActionHistory(this, null, ActionStatus.REQUESTED, inspector, "점검 불량으로 자동 요청", now);
+        String comment = status == ActionStatus.UNASSIGNED ? "점검 불량 등록 (할당 대기)" : "점검 불량으로 요청";
+        return new ActionHistory(this, null, status, inspector, comment, now);
+    }
+
+    // 원청 할당: 미할당 → 요청 (담당 회사·기한 필수, 기한은 오늘 이후, 지시사항은 선택)
+    public ActionHistory assign(Company company, LocalDate dueDate, String instruction, User user,
+                                LocalDate today, LocalDateTime now) {
+        if (dueDate == null || dueDate.isBefore(today)) {
+            throw new CustomException(ErrorCode.INVALID_DUE_DATE);
+        }
+        // 상태 검사를 먼저 해서 이미 할당된 조치면 내용을 바꾸지 않음 (409)
+        // 이력 메모에는 담당 회사만 (지시사항은 조치에 따로 저장, 메모 500자 제한을 넘지 않게)
+        ActionHistory history = changeStatus(ActionStatus.REQUESTED, user, company.getName() + "에 할당", now);
+        this.assigneeCompany = company;
+        this.dueDate = dueDate;
+        this.instruction = blankToNull(instruction);
+        this.assignedBy = user;
+        this.assignedAt = now;
+        return history;
+    }
+
+    // 이 조치를 볼 수 있는지: 원청은 전부, 협력사는 자기 회사에 할당된 것만
+    public boolean isVisibleTo(Role role, Long companyId) {
+        return role != Role.CONTRACTOR || isAssignedTo(companyId);
+    }
+
+    // 이 회사에 할당된 조치인지 (미할당이면 false)
+    public boolean isAssignedTo(Long companyId) {
+        return assigneeCompany != null && assigneeCompany.getId().equals(companyId);
+    }
+
+    // 조치가 있는 사업장 (장비면 장비의 사업장, 구역이면 구역의 사업장)
+    public Site getSite() {
+        return equipment != null ? equipment.getSite() : zone.getSite();
     }
 
     // 착수: 요청 → 조치중 (조치완료 → 조치중은 반려로만 가능하므로 여기서는 요청 상태만 허용)
@@ -116,9 +183,9 @@ public class CorrectiveAction {
         return changeStatus(ActionStatus.IN_PROGRESS, user, reason.trim(), now);
     }
 
-    // 기한이 지났는지 (확인완료된 조치는 지연이 아님)
+    // 기한이 지났는지 (확인완료된 조치와 아직 기한이 없는 미할당 조치는 지연이 아님)
     public boolean isOverdue(LocalDate today) {
-        return status != ActionStatus.VERIFIED && dueDate.isBefore(today);
+        return status != ActionStatus.VERIFIED && dueDate != null && dueDate.isBefore(today);
     }
 
     // 상태 변경 공통: 규칙 검사 후 이력 한 줄 반환
@@ -146,6 +213,22 @@ public class CorrectiveAction {
 
     public Equipment getEquipment() {
         return equipment;
+    }
+
+    public Zone getZone() {
+        return zone;
+    }
+
+    public String getInstruction() {
+        return instruction;
+    }
+
+    public User getAssignedBy() {
+        return assignedBy;
+    }
+
+    public LocalDateTime getAssignedAt() {
+        return assignedAt;
     }
 
     public Company getAssigneeCompany() {

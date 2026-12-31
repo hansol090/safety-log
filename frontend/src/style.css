@@ -96,6 +96,7 @@ tr:last-child td { border-bottom: none; }
 .badge.IN_PROGRESS { background: #e8eefb; color: #3b5bae; }
 .badge.DONE { background: #f0eaf9; color: #6b4fb0; }
 .badge.VERY_HIGH { background: var(--danger); color: #fff; }
+.badge.UNASSIGNED { background: #fbe9ea; color: var(--danger); }
 .badge.SUBMITTED { background: #e8eefb; color: #3b5bae; }
 .badge.APPROVED { background: #e7f3ec; color: var(--ok); }
 .badge.APPROVAL_PENDING { background: #e8eefb; color: #3b5bae; }

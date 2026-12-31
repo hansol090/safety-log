@@ -58,12 +58,15 @@ class ZoneInspectionApiTest {
     private Long zoneId;
     private Long zoneTemplateId;
     private Long equipmentTemplateId;
+    // 협력사 회사 ID (구역 조치 할당용)
+    private Long partnerId;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         Company prime = companyRepository.save(new Company("가상 공장", CompanyType.PRIME));
         Company partner = companyRepository.save(new Company("가상 장비임대", CompanyType.CONTRACTOR));
+        partnerId = partner.getId();
         adminToken = jwtService.generateToken(
                 userRepository.save(new User("관리자", "admin@test.com", "x", Role.ADMIN, prime)));
         inspectorToken = jwtService.generateToken(
@@ -157,5 +160,32 @@ class ZoneInspectionApiTest {
                 + "\"cycle\":\"WEEKLY\",\"items\":[\"조명\"]}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.equipmentTypeId").value(nullValue()));
+    }
+
+    @Test
+    @DisplayName("구역 불량은 미할당 조치가 되고, 원청이 협력사에 할당하면 그 회사가 처리할 수 있다")
+    void zoneFailureBecomesAction() throws Exception {
+        postJson("/api/zones/" + zoneId + "/inspections", inspectorToken, zoneAnswers(zoneTemplateId))
+                .andExpect(status().isCreated());
+        // 불량 1건 → 미할당 조치 1건 (대상은 구역, 할당 기본 회사 없음)
+        String list = mockMvc.perform(get("/api/actions?status=UNASSIGNED").header("Authorization", "Bearer " + inspectorToken))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].zoneName").value("자재 창고"))
+                .andExpect(jsonPath("$[0].equipmentId").doesNotExist())
+                .andExpect(jsonPath("$[0].ownerCompanyId").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        String actionId = list.replaceAll("(?s).*?\"id\":(\\d+).*", "$1");
+        postJson("/api/actions/" + actionId + "/assign", inspectorToken,
+                "{\"companyId\":" + partnerId + ",\"dueDate\":\"" + java.time.LocalDate.now().plusDays(2)
+                        + "\",\"instruction\":\"통로 자재 치우기\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REQUESTED"));
+        // 협력사가 착수·조치완료, 원청 확인 (구역 조치는 장비 상태와 상관없이 끝남)
+        postJson("/api/actions/" + actionId + "/start", partnerToken, "{}").andExpect(status().isOk());
+        postJson("/api/actions/" + actionId + "/complete", partnerToken, "{\"note\":\"자재 옮김\"}")
+                .andExpect(status().isOk());
+        postJson("/api/actions/" + actionId + "/verify", inspectorToken, "{}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("VERIFIED"));
     }
 }

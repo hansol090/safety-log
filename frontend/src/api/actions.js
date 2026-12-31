@@ -10,6 +10,11 @@ export function getAction(id) {
   return api(`/actions/${id}`)
 }
 
+// 할당: 미할당 → 요청 (원청, 담당 회사·기한 필수, 지시사항 선택)
+export function assignAction(id, companyId, dueDate, instruction) {
+  return api(`/actions/${id}/assign`, { method: 'POST', body: { companyId, dueDate, instruction } })
+}
+
 // 착수: 요청 → 조치중 (담당 회사·관리자)
 export function startAction(id) {
   return api(`/actions/${id}/start`, { method: 'POST' })

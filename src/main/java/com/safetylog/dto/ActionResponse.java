@@ -4,7 +4,10 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.safetylog.entity.ActionHistory;
 import com.safetylog.entity.ActionStatus;
 import com.safetylog.entity.CorrectiveAction;
+import com.safetylog.entity.Company;
+import com.safetylog.entity.Equipment;
 import com.safetylog.entity.StoredFile;
+import com.safetylog.entity.Zone;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -14,15 +17,28 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ActionResponse(
         Long id,
+        // 대상: 장비(장비 ID·관리번호) 또는 구역(구역 ID·이름) 중 하나
         Long equipmentId,
         String manageNo,
+        Long zoneId,
+        String zoneName,
+        // 사업장 이름
+        String siteName,
+        // 할당할 때 기본으로 고를 회사 (장비면 반입 회사, 구역이면 없음)
+        Long ownerCompanyId,
         // 불량이 나온 점검 기록 ID
         Long inspectionId,
         // 불량 항목 내용과 불량 사유·사진
         String itemContent,
         String failNote,
         String failPhotoUrl,
+        // 담당 회사 (미할당이면 없음)
+        Long assigneeCompanyId,
         String assigneeCompanyName,
+        // 원청 지시사항, 할당한 사람·시각
+        String instruction,
+        String assignedByName,
+        LocalDateTime assignedAt,
         ActionStatus status,
         LocalDate dueDate,
         // 기한 지남 여부 (확인완료면 false)
@@ -53,9 +69,18 @@ public record ActionResponse(
 
     // 공통 변환
     private static ActionResponse of(CorrectiveAction a, LocalDate today, List<History> histories) {
-        return new ActionResponse(a.getId(), a.getEquipment().getId(), a.getEquipment().getManageNo(),
+        Equipment e = a.getEquipment();
+        Zone z = a.getZone();
+        Company assignee = a.getAssigneeCompany();
+        return new ActionResponse(a.getId(),
+                e == null ? null : e.getId(), e == null ? null : e.getManageNo(),
+                z == null ? null : z.getId(), z == null ? null : z.getName(),
+                a.getSite().getName(), e == null ? null : e.getOwnerCompany().getId(),
                 a.getAnswer().getInspection().getId(), a.getAnswer().getContent(), a.getAnswer().getNote(),
-                urlOf(a.getAnswer().getPhoto()), a.getAssigneeCompany().getName(), a.getStatus(), a.getDueDate(),
+                urlOf(a.getAnswer().getPhoto()),
+                assignee == null ? null : assignee.getId(), assignee == null ? null : assignee.getName(),
+                a.getInstruction(), a.getAssignedBy() == null ? null : a.getAssignedBy().getName(), a.getAssignedAt(),
+                a.getStatus(), a.getDueDate(),
                 a.isOverdue(today), a.getActionNote(), urlOf(a.getActionPhoto()), a.getCreatedAt(), histories);
     }
 

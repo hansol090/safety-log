@@ -19,7 +19,6 @@ import com.safetylog.repository.ZoneRepository;
 import com.safetylog.security.LoginUser;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,8 +51,6 @@ public class InspectionService {
     private final CorrectiveActionRepository actionRepository;
     // 조치 이력 저장소
     private final ActionHistoryRepository historyRepository;
-    // 조치 기본 기한 (점검일로부터 며칠)
-    private final int actionDueDays;
     // 구역 저장소 (구역 점검)
     private final ZoneRepository zoneRepository;
 
@@ -61,7 +58,7 @@ public class InspectionService {
                              StoredFileRepository fileRepository, UserRepository userRepository,
                              EquipmentRepository equipmentRepository, EntityManager entityManager, Clock clock,
                              CorrectiveActionRepository actionRepository, ActionHistoryRepository historyRepository,
-                             @Value("${app.action-due-days:3}") int actionDueDays, ZoneRepository zoneRepository) {
+                             ZoneRepository zoneRepository) {
         this.inspectionRepository = inspectionRepository;
         this.templateRepository = templateRepository;
         this.fileRepository = fileRepository;
@@ -71,7 +68,6 @@ public class InspectionService {
         this.clock = clock;
         this.actionRepository = actionRepository;
         this.historyRepository = historyRepository;
-        this.actionDueDays = actionDueDays;
         this.zoneRepository = zoneRepository;
     }
 
@@ -145,7 +141,7 @@ public class InspectionService {
             throw new CustomException(ErrorCode.DUPLICATE_INSPECTION);
         }
         // 불량 항목마다 조치 요청을 만들어 장비를 반입한 회사에 배정
-        requestActions(inspection, equipment, inspector, now);
+        requestActions(inspection, equipment, null, inspector, now);
         return InspectionResponse.detail(inspection);
     }
 
@@ -215,7 +211,8 @@ public class InspectionService {
         } catch (DataIntegrityViolationException e) {
             throw new CustomException(ErrorCode.DUPLICATE_INSPECTION);
         }
-        // 구역 불량은 조치 요청을 자동으로 만들지 않음 (조치는 장비를 반입한 회사에 배정하는 구조라서, 구역은 원청이 직접 처리)
+        // 구역 불량도 미할당 조치로 쌓임 (원청이 담당 회사를 골라 할당)
+        requestActions(inspection, null, zone, inspector, now);
         return InspectionResponse.detail(inspection);
     }
 
@@ -240,14 +237,17 @@ public class InspectionService {
         return equipment;
     }
 
-    // 불량 항목마다 조치 요청과 생성 이력 저장 (기한은 점검일 + 기본 일수)
-    private void requestActions(Inspection inspection, Equipment equipment, User inspector, LocalDateTime now) {
+    // 불량 항목마다 미할당 조치와 생성 이력 저장 (담당 회사·기한은 원청이 할당할 때 정함)
+    // equipment가 null이면 구역 점검 불량 → 구역 조치
+    private void requestActions(Inspection inspection, Equipment equipment, Zone zone, User inspector,
+                                LocalDateTime now) {
         for (InspectionAnswer answer : inspection.getAnswers()) {
             if (answer.isOk()) {
                 continue;
             }
-            CorrectiveAction action = actionRepository.save(CorrectiveAction.request(
-                    answer, equipment, now.toLocalDate().plusDays(actionDueDays), now));
+            CorrectiveAction action = actionRepository.save(equipment != null
+                    ? CorrectiveAction.unassigned(answer, equipment, now)
+                    : CorrectiveAction.unassignedForZone(answer, zone, now));
             historyRepository.save(action.createdHistory(inspector, now));
         }
     }

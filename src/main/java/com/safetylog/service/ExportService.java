@@ -105,12 +105,16 @@ public class ExportService {
             Equipment e = a.getEquipment();
             // 기한이 지났으면 지난 일수, 아니면 빈칸
             Long overdueDays = a.isOverdue(today) ? ChronoUnit.DAYS.between(a.getDueDate(), today) : null;
-            rows.add(row(a.getId(), e.getSite().getName(), e.getManageNo(), e.getType().getName(),
-                    a.getAnswer().getContent(), a.getAnswer().getNote(), a.getAssigneeCompany().getName(),
+            // 대상: 장비면 관리번호·종류, 구역이면 구역 이름과 "구역"
+            String target = e != null ? e.getManageNo() : a.getZone().getName();
+            String kind = e != null ? e.getType().getName() : "구역";
+            rows.add(row(a.getId(), a.getSite().getName(), target, kind,
+                    a.getAnswer().getContent(), a.getAnswer().getNote(),
+                    a.getAssigneeCompany() == null ? "미할당" : a.getAssigneeCompany().getName(),
                     statusLabel(a.getStatus()), a.getCreatedAt(), a.getDueDate(), overdueDays, a.getActionNote()));
         }
         byte[] content = ExcelWriter.write(List.of(
-                new ExcelWriter.Sheet("조치 현황", List.of("조치 번호", "사업장", "관리번호", "장비 종류", "불량 항목",
+                new ExcelWriter.Sheet("조치 현황", List.of("조치 번호", "사업장", "대상(관리번호·구역)", "종류", "불량 항목",
                         "불량 사유", "담당 회사", "상태", "요청 일시", "기한", "기한 지난 일수", "조치 내용"), rows)));
         return new ExportFile("조치현황_" + today + ".xlsx", content);
     }
@@ -143,6 +147,7 @@ public class ExportService {
     // 조치 상태 → 한글
     static String statusLabel(ActionStatus status) {
         return switch (status) {
+            case UNASSIGNED -> "미할당";
             case REQUESTED -> "요청";
             case IN_PROGRESS -> "조치중";
             case DONE -> "조치완료";

@@ -41,10 +41,11 @@ class DevDataTest {
                 .andReturn().getResponse().getContentAsString();
         String token = body.replaceAll(".*\"token\":\"([^\"]+)\".*", "$1");
 
-        // 기한이 아직 안 지난 조치 1건(요청), 사용 중지 장비 1대
+        // 기한이 아직 안 지난 조치 1건(요청), 미할당 조치 1건, 사용 중지 장비 1대
         mockMvc.perform(get("/api/dashboard").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.openActions.REQUESTED").value(1))
+                .andExpect(jsonPath("$.openActions.UNASSIGNED").value(1))
                 .andExpect(jsonPath("$.equipmentStatus.SUSPENDED").value(1));
     }
 }

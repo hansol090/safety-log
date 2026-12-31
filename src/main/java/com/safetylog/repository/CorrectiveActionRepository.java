@@ -14,16 +14,20 @@ import java.util.Optional;
 // 조치 요청 조회·저장
 public interface CorrectiveActionRepository extends JpaRepository<CorrectiveAction, Long> {
 
-    // 조치 목록 (조건이 null이면 건너뜀, 기한이 가까운 순)
+    // 조치 목록 (조건이 null이면 건너뜀, 미할당은 위로, 그다음 기한이 가까운 순)
+    // 장비·구역·담당 회사는 없을 수도 있어서 left join (구역 조치, 미할당 조치)
     @Query("""
             select a from CorrectiveAction a
-            join fetch a.equipment e
-            join fetch a.assigneeCompany
+            left join fetch a.equipment e
+            left join fetch e.site
+            left join fetch a.zone z
+            left join fetch z.site
+            left join fetch a.assigneeCompany
             join fetch a.answer
             where (:companyId is null or a.assigneeCompany.id = :companyId)
               and (:status is null or a.status = :status)
               and (:equipmentId is null or e.id = :equipmentId)
-            order by a.dueDate asc, a.id asc
+            order by case when a.dueDate is null then 0 else 1 end, a.dueDate asc, a.id asc
             """)
     List<CorrectiveAction> search(@Param("companyId") Long companyId,
                                   @Param("status") ActionStatus status,
@@ -32,8 +36,10 @@ public interface CorrectiveActionRepository extends JpaRepository<CorrectiveActi
     // 조치 상세 (불량 항목과 점검 기록까지 함께)
     @Query("""
             select a from CorrectiveAction a
-            join fetch a.equipment
-            join fetch a.assigneeCompany
+            left join fetch a.equipment
+            left join fetch a.zone
+            left join fetch a.assigneeCompany
+            left join fetch a.assignedBy
             join fetch a.answer an
             join fetch an.inspection
             where a.id = :id
@@ -47,9 +53,11 @@ public interface CorrectiveActionRepository extends JpaRepository<CorrectiveActi
     @Query("""
             select new com.safetylog.dto.StatusCount(a.status, count(a))
             from CorrectiveAction a
+            left join a.equipment e
+            left join a.zone z
             where a.status <> :verified
               and (:companyId is null or a.assigneeCompany.id = :companyId)
-              and (:siteId is null or a.equipment.site.id = :siteId)
+              and (:siteId is null or e.site.id = :siteId or z.site.id = :siteId)
             group by a.status
             """)
     List<StatusCount> countOpenByStatus(@Param("companyId") Long companyId, @Param("siteId") Long siteId,
@@ -58,13 +66,14 @@ public interface CorrectiveActionRepository extends JpaRepository<CorrectiveActi
     // 기한이 지난 조치 (확인완료 제외, 기한이 오래된 순)
     @Query("""
             select a from CorrectiveAction a
-            join fetch a.equipment e
+            left join fetch a.equipment e
+            left join fetch a.zone z
             join fetch a.assigneeCompany
             join fetch a.answer
             where a.status <> :verified
               and a.dueDate < :today
               and (:companyId is null or a.assigneeCompany.id = :companyId)
-              and (:siteId is null or e.site.id = :siteId)
+              and (:siteId is null or e.site.id = :siteId or z.site.id = :siteId)
             order by a.dueDate asc, a.id asc
             """)
     List<CorrectiveAction> findOverdue(@Param("companyId") Long companyId, @Param("siteId") Long siteId,
@@ -73,15 +82,17 @@ public interface CorrectiveActionRepository extends JpaRepository<CorrectiveActi
     // 엑셀용 조치 목록 (사업장·회사·상태 조건이 null이면 건너뜀, 기한이 가까운 순)
     @Query("""
             select a from CorrectiveAction a
-            join fetch a.equipment e
-            join fetch e.type
-            join fetch e.site s
-            join fetch a.assigneeCompany
+            left join fetch a.equipment e
+            left join fetch e.type
+            left join fetch e.site
+            left join fetch a.zone z
+            left join fetch z.site
+            left join fetch a.assigneeCompany
             join fetch a.answer
-            where (:siteId is null or s.id = :siteId)
+            where (:siteId is null or e.site.id = :siteId or z.site.id = :siteId)
               and (:companyId is null or a.assigneeCompany.id = :companyId)
               and (:status is null or a.status = :status)
-            order by a.dueDate asc, a.id asc
+            order by case when a.dueDate is null then 0 else 1 end, a.dueDate asc, a.id asc
             """)
     List<CorrectiveAction> findForExport(@Param("siteId") Long siteId, @Param("companyId") Long companyId,
                                          @Param("status") ActionStatus status);

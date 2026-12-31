@@ -25,10 +25,10 @@ public class CompanyController {
         this.companyRepository = companyRepository;
     }
 
-    // 회사 목록: 조치를 협력사에 배정할 때 고르는 목록이라 관리자만 볼 수 있음
-    @Operation(summary = "회사 목록", description = "관리자(ADMIN)만 호출할 수 있습니다. 다른 역할은 403.")
+    // 회사 목록: 조치를 할당하거나 장비를 직접 등록할 때 고르는 목록이라 원청(관리자·점검자)만 볼 수 있음
+    @Operation(summary = "회사 목록", description = "원청(관리자·점검자)만 호출할 수 있습니다. 협력사는 403.")
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'INSPECTOR')")
     @Transactional(readOnly = true)
     public List<CompanyResponse> list() {
         // 이름순으로 조회해 응답 형태로 변환

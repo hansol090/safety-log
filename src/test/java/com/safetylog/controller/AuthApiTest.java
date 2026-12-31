@@ -121,7 +121,7 @@ class AuthApiTest {
     }
 
     @Test
-    @DisplayName("협력사 담당자가 관리자 전용 API를 부르면 403")
+    @DisplayName("협력사 담당자가 원청 전용 API를 부르면 403")
     void contractorIsForbidden() throws Exception {
         mockMvc.perform(get("/api/companies")
                         .header("Authorization", "Bearer " + tokenOf("partner@test.com")))
